@@ -32,7 +32,7 @@ class UserManagementTest extends TestCase
         $target = User::factory()->create(['role' => 'finance']);
         $this->get('/users')->assertRedirect('/login');
         $this->getJson('/users/records')->assertUnauthorized();
-        foreach (['accounting', 'finance', 'it', 'rso'] as $role) {
+        foreach (['accounting', 'finance', 'it', 'rso', 'marketing'] as $role) {
             $this->actingAs(User::factory()->create(['role' => $role]));
             $this->get('/users')->assertForbidden();
             $this->getJson('/users/records')->assertForbidden();
@@ -75,6 +75,33 @@ class UserManagementTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'target-session']);
         $this->assertDatabaseCount('password_reset_tokens', 0);
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'role' => 'admin']);
+    }
+
+    public function test_only_new_marketing_accounts_can_use_the_starter_password(): void
+    {
+        $this->admin();
+        $this->withoutVite()->get('/users')->assertViewHas('appData', fn ($data) => $data['marketingStarterPassword'] === 'welcome');
+        $details = array_replace($this->details('marketing'), [
+            'password' => 'welcome',
+            'password_confirmation' => 'welcome',
+        ]);
+
+        $this->postJson('/users/records', array_replace($details, ['role' => 'it']))
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson('/users/records', array_replace($details, ['password' => 'short', 'password_confirmation' => 'short']))
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson('/users/records', array_replace($details, ['password_confirmation' => 'mismatch']))
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson('/users/records', $details)->assertCreated();
+
+        $user = User::where('email', 'new@example.com')->firstOrFail();
+        $this->assertTrue(Hash::check('welcome', $user->password));
+        $updateUrl = '/users/records/'.$user->id;
+        $profile = ['name' => $user->name, 'email' => $user->email, 'role' => 'it'];
+        $this->postJson($updateUrl, $profile)->assertUnprocessable()->assertJsonValidationErrors('role');
+        $this->postJson($updateUrl.'/password', ['password' => 'new-secure-password', 'password_confirmation' => 'new-secure-password'])->assertOk();
+        $this->postJson($updateUrl, $profile)->assertOk();
+        $this->assertSame('it', $user->fresh()->role);
     }
 
     public function test_disabled_accounts_cannot_login_use_existing_sessions_or_receive_role_emails(): void

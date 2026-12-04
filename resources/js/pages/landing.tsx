@@ -20,6 +20,7 @@ const roles = [
   ['Finance', 'Review vouchers, record payments, and attach payment proof.'],
   ['RSO', 'Submit and correct Rental, Water, and Electricity bills, and follow their progress.'],
   ['IT', 'View monitoring records and follow request progress across the workspace.'],
+  ['Marketing', 'Create memos and generate barcodes in the Marketing workspace.'],
 ];
 
 export default function Landing({ data }: { data: AppData }) {

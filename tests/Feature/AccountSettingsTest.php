@@ -53,9 +53,9 @@ class AccountSettingsTest extends TestCase
         $this->getJson('/settings/profile')->assertOk()->assertJsonPath('user.email', 'new-address@example.com');
     }
 
-    public function test_email_is_locked_for_rso_accounting_admin_and_finance_even_with_current_password(): void
+    public function test_email_is_locked_for_rso_accounting_admin_finance_and_marketing_even_with_current_password(): void
     {
-        foreach (['rso', 'accounting', 'admin', 'finance'] as $role) {
+        foreach (['rso', 'accounting', 'admin', 'finance', User::MARKETING_ROLE] as $role) {
             $user = User::factory()->create(['role' => $role, 'password' => 'Original-password-123']);
             $original = $user->only('name', 'email', 'session_version');
             $this->actingAs($user)->postJson('/settings/profile', ['name' => 'Attempted change', 'email' => $role.'-changed@example.com',
@@ -70,14 +70,14 @@ class AccountSettingsTest extends TestCase
     {
         $user = User::factory()->create(['role' => $role, 'password' => 'Original-password-123']);
         $this->actingAs($user);
-        $payload = ['current_password' => 'Original-password-123', 'password' => 'Updated-password-456', 'password_confirmation' => 'Updated-password-456'];
+        $payload = ['current_password' => 'Original-password-123', 'password' => 'New-pass', 'password_confirmation' => 'New-pass'];
         $this->postJson('/settings/password', array_replace($payload, ['current_password' => 'Wrong-password']))->assertUnprocessable()->assertJsonValidationErrors('current_password');
         $this->postJson('/settings/password', array_replace($payload, ['password_confirmation' => 'Different-password']))->assertUnprocessable()->assertJsonValidationErrors('password');
-        $this->postJson('/settings/password', array_replace($payload, ['password' => 'short', 'password_confirmation' => 'short']))->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->postJson('/settings/password', array_replace($payload, ['password' => 'TooFew7', 'password_confirmation' => 'TooFew7']))->assertUnprocessable()->assertJsonValidationErrors('password');
         $this->postJson('/settings/password', array_replace($payload, ['password' => 'Original-password-123', 'password_confirmation' => 'Original-password-123']))->assertUnprocessable()->assertJsonValidationErrors('password');
         $this->assertTrue(Hash::check('Original-password-123', $user->fresh()->password));
         $this->postJson('/settings/password', $payload)->assertOk();
-        $this->assertTrue(Hash::check('Updated-password-456', $user->fresh()->password));
+        $this->assertTrue(Hash::check('New-pass', $user->fresh()->password));
         $this->getJson('/settings/profile')->assertOk();
         $this->assertSame(2, session('auth_version'));
     }

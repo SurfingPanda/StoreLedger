@@ -35,7 +35,7 @@ class ProfileController extends Controller
             $oldEmail = $user->email;
             $changedEmail = Str::lower($oldEmail) !== $data['email'];
             if ($changedEmail) {
-                if (in_array($user->role, ['rso', 'accounting', 'admin', 'finance'], true)) {
+                if (in_array($user->role, ['rso', 'accounting', 'admin', 'finance', User::MARKETING_ROLE], true)) {
                     throw ValidationException::withMessages(['email' => 'Your email address cannot be changed from account settings.']);
                 }
                 $this->checkPassword($user, $data['current_password'] ?? '');
@@ -54,7 +54,7 @@ class ProfileController extends Controller
     {
         $data = $request->validate([
             'current_password' => ['required', 'string', 'max:1024'],
-            'password' => ['required', 'confirmed', 'different:current_password', Password::min(12), 'max:128'],
+            'password' => ['required', 'confirmed', 'different:current_password', Password::min(8), 'max:128'],
         ]);
         $user = DB::transaction(function () use ($request, $data) {
             $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();

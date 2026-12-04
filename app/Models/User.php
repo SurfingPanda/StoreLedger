@@ -10,7 +10,8 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    public const ROLES = ['admin', 'it', 'accounting', 'finance', 'rso'];
+    public const MARKETING_ROLE = 'marketing';
+    public const ROLES = ['admin', 'it', 'accounting', 'finance', 'rso', self::MARKETING_ROLE];
     protected $attributes = ['is_active' => true, 'session_version' => 1];
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;

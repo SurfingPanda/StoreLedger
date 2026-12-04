@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -16,6 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 class UserManagementController extends Controller
 {
+    public const MARKETING_STARTER_PASSWORD = 'welcome';
+
     private function authorizeAdmin(Request $request): void
     {
         abort_unless($request->user()?->role === 'admin' && $request->user()->is_active, 403);
@@ -51,9 +54,12 @@ class UserManagementController extends Controller
     public function store(Request $request): JsonResponse
     {
         $this->authorizeAdmin($request); $this->normalizeEmail($request);
+        $usesMarketingStarter = $request->input('role') === User::MARKETING_ROLE
+            && $request->input('password') === self::MARKETING_STARTER_PASSWORD;
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'], 'email' => ['required', 'email:rfc', 'max:254', Rule::unique('users')],
-            'role' => ['required', Rule::in(User::ROLES)], 'password' => ['required', 'confirmed', Password::min(12), 'max:128'],
+            'role' => ['required', Rule::in(User::ROLES)],
+            'password' => ['required', 'string', 'confirmed', 'max:128', ...($usesMarketingStarter ? [] : [Password::min(12)])],
         ]);
         $user = new User(collect($data)->only(['name', 'email', 'password'])->all());
         $user->role = $data['role']; $user->is_active = true; DB::transaction(fn () => $user->save());
@@ -95,6 +101,10 @@ class UserManagementController extends Controller
             $target = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $role = $data['role'] ?? $target->role;
             $active = isset($data['is_active']) ? (bool) $data['is_active'] : $target->is_active;
+            if ($target->role === User::MARKETING_ROLE && $role !== User::MARKETING_ROLE
+                && Hash::check(self::MARKETING_STARTER_PASSWORD, $target->password)) {
+                throw ValidationException::withMessages(['role' => 'Reset the Marketing starter password before changing this account’s role.']);
+            }
             if ($target->role === 'admin' && $target->is_active && ($role !== 'admin' || !$active) && $admins->where('is_active', true)->count() <= 1) {
                 throw ValidationException::withMessages(['role' => 'At least one active admin must remain.']);
             }

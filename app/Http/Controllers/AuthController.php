@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Password;
@@ -16,9 +17,14 @@ use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function page(Request $request, string $page = 'login'): View
+    public function page(Request $request, string $page = 'login', array $pageData = []): View
     {
-        return view('app', ['appData' => [
+        return view('app', ['appData' => $this->appData($request, $page) + $pageData]);
+    }
+
+    public function appData(Request $request, string $page): array
+    {
+        return [
             'page' => $page,
             'loggedOut' => $page === 'login' && $request->session()->pull('logged_out', false),
             'renewalId' => $request->route('posRenewal')?->id ?? $request->route('internetSoa')?->id ?? $request->route('billingSoa')?->id,
@@ -33,6 +39,8 @@ class AuthController extends Controller
                 'home' => route('home'),
                 'login' => route('login'),
                 'logout' => route('logout'),
+                'marketingMemos' => route('marketing.memos'),
+                'marketingBarcodes' => route('marketing.barcodes'),
                 'forgotPassword' => route('password.request'),
                 'sendResetLink' => route('password.email'),
                 'resetPassword' => route('password.update'),
@@ -61,7 +69,7 @@ class AuthController extends Controller
                 'securityAudit' => route('security-audit'),
                 'securityAuditRecords' => route('security-audit.records'),
             ],
-        ]]);
+        ];
     }
 
     public function login(Request $request): JsonResponse
@@ -93,17 +101,27 @@ class AuthController extends Controller
         $request->session()->put('auth_version', $request->user()->session_version);
         $request->user()->forceFill(['last_login_at' => now()])->save();
 
-        return response()->json(['redirect' => $request->session()->pull('url.intended', route(in_array($request->user()->role, ['accounting', 'finance'], true) ? 'utak-pos' : 'dashboard'))]);
+        $intended = $request->session()->pull('url.intended');
+        $role = $request->user()->role;
+        $redirect = match ($role) {
+            User::MARKETING_ROLE => route('marketing.memos'),
+            'accounting', 'finance' => $intended ?? route('utak-pos'),
+            default => $intended ?? route('dashboard'),
+        };
+
+        return response()->json(['redirect' => $redirect]);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request): JsonResponse|RedirectResponse
     {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         $request->session()->flash('logged_out', true);
 
-        return response()->json(['redirect' => route('login')]);
+        return $request->expectsJson()
+            ? response()->json(['redirect' => route('login')])
+            : redirect()->route('login');
     }
 
     public function sendResetLink(Request $request): JsonResponse

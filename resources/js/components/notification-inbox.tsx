@@ -5,7 +5,7 @@ import { post, type AppData } from '@/lib/auth';
 type Item = { id: number; kind: string; title: string; body: string; read_at: string | null; resolved_at: string | null; created_at: string; url: string | null };
 type Result = { unread_count: number; latest_id: number; notifications: { data: Item[]; current_page: number; last_page: number; total: number; from: number | null; to: number | null } };
 
-export function useNotificationInbox(data: AppData, open: boolean) {
+export function useNotificationInbox(data: AppData, open: boolean, enabled: boolean) {
   const [result, setResult] = useState<Result | null>(null);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [loading, setLoading] = useState(true);
@@ -35,16 +35,17 @@ export function useNotificationInbox(data: AppData, open: boolean) {
   }, [data.urls.inbox, filter]);
   const refresh = useCallback(() => fetchPage(), [fetchPage]);
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
     const timer = window.setInterval(() => { if (!document.hidden && !guard.current) void refresh(); }, 60000);
     const visible = () => { if (!document.hidden && !guard.current) void refresh(); };
     document.addEventListener('visibilitychange', visible);
     return () => { clearInterval(timer); controller.current?.abort(); document.removeEventListener('visibilitychange', visible); };
-  }, [refresh]);
+  }, [enabled, refresh]);
   useEffect(() => {
-    if (open && !wasOpen.current && !guard.current) void refresh();
+    if (enabled && open && !wasOpen.current && !guard.current) void refresh();
     wasOpen.current = open;
-  }, [open, refresh]);
+  }, [enabled, open, refresh]);
 
   async function markRead(id: number | 'all') {
     if (guard.current) return false;

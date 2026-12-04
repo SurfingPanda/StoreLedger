@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MarketingMemo;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class MarketingMemosTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_marketing_signs_in_to_memos_and_operations_routes_are_forbidden(): void
+    {
+        $user = User::factory()->create(['role' => User::MARKETING_ROLE, 'password' => 'known-password']);
+
+        $this->get('/dashboard')->assertRedirect('/login');
+        $this->postJson('/login', ['email' => $user->email, 'password' => 'known-password'])
+            ->assertOk()->assertJsonPath('redirect', route('marketing.memos'));
+        $this->get('/login')->assertRedirect(route('marketing.memos'));
+        $this->withoutVite()->get('/marketing/memos')->assertOk()->assertSee('Marketing memos');
+
+        foreach (['/dashboard', '/dashboard/records', '/directory/records', '/notifications', '/settings/notifications', '/users', '/water/records/999/details', '/internet-soa/999/attachment'] as $path) {
+            $this->getJson($path)->assertForbidden();
+        }
+        $this->postJson('/utak-pos/records', [])->assertForbidden();
+        $this->postJson('/logout')->assertOk();
+        $this->assertGuest();
+    }
+
+    public function test_marketing_can_edit_its_own_profile_and_password(): void
+    {
+        $user = User::factory()->create(['role' => User::MARKETING_ROLE, 'password' => 'original-password']);
+
+        $this->actingAs($user)->withoutVite()->get('/settings?tab=profile')
+            ->assertOk()->assertViewHas('appData', fn ($data) => $data['page'] === 'settings');
+        $this->getJson('/settings/profile')->assertOk()->assertJsonPath('user.email', $user->email);
+        $this->postJson('/settings/profile', [
+            'name' => 'Updated Marketing',
+            'email' => $user->email,
+            'role' => 'admin',
+        ])->assertOk()->assertJsonPath('user.role', User::MARKETING_ROLE);
+        $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'Updated Marketing', 'email' => $user->email]);
+
+        $this->postJson('/settings/password', [
+            'current_password' => 'original-password',
+            'password' => 'new-marketing-password',
+            'password_confirmation' => 'new-marketing-password',
+        ])->assertOk();
+        $this->assertTrue(Hash::check('new-marketing-password', $user->fresh()->password));
+        $this->postJson('/settings/notifications', [])->assertForbidden();
+    }
+
+    public function test_marketing_can_create_and_view_its_own_memos(): void
+    {
+        Storage::fake('local');
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $other = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $payload = [
+            'memo_number' => 'MEMO-MKT-001',
+            'recipient' => 'Store managers',
+            'sender' => 'Marketing Communications Group',
+            'subject' => 'Campaign schedule',
+            'issue_date' => '2026-12-03',
+            'status' => 'draft',
+            'body' => "First line\nSecond line",
+            'product_table' => "Product\tPrice\nSample cake\t199",
+        ];
+
+        $this->actingAs($author)->postJson('/marketing/memos', [])
+            ->assertUnprocessable()->assertJsonValidationErrors(['memo_number', 'recipient', 'subject', 'sender', 'issue_date']);
+        $this->get(route('marketing.memos.create'))->assertOk()->assertSee('New Memo')
+            ->assertSee('Add Promo Activity')->assertSee('Pricing Table')->assertSee('Store Allocation Table');
+        $this->post(route('marketing.memos.store'), $payload + [
+            'user_id' => $other->id,
+            'activities' => [[
+                'title' => 'Launch offer',
+                'pricing_table' => "Description\tPrice\nOffer\t195",
+                'allocation_table' => "Store\tQty\nSample Store\t3",
+                'visual' => UploadedFile::fake()->image('visual.png', 120, 120),
+            ]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $memo = MarketingMemo::sole();
+        $this->assertSame($author->id, $memo->user_id);
+        $this->assertSame(12, $memo->month_code);
+        $activity = $memo->activities()[0];
+        $this->assertSame('Launch offer', $activity['title']);
+        $this->assertSame("Store\tQty\nSample Store\t3", $activity['allocation_table']);
+        Storage::disk('local')->assertExists($activity['visual_path']);
+
+        $this->get(route('marketing.memos', ['q' => 'Campaign', 'month' => 12, 'status' => 'draft']))
+            ->assertOk()->assertSee($memo->memo_number);
+        $this->get(route('marketing.memos', ['month' => 3]))->assertOk()->assertDontSee($memo->memo_number);
+        $this->get(route('marketing.memos.show', $memo))->assertOk()->assertSee('Download PDF');
+        $this->get(route('marketing.memos.edit', $memo))->assertOk()->assertSee('Launch offer');
+        $response = $this->get(route('marketing.memos.pdf', ['memo' => $memo, 'download' => 1]));
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertDownload('MEMO-MKT-001.pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+
+        $this->actingAs($other)->get(route('marketing.memos'))->assertOk()->assertDontSee($memo->memo_number);
+        $this->get(route('marketing.memos.show', $memo))->assertNotFound();
+        $this->get(route('marketing.memos.edit', $memo))->assertNotFound();
+        $this->get(route('marketing.memos.pdf', $memo))->assertNotFound();
+        $this->put(route('marketing.memos.update', $memo), $payload)->assertNotFound();
+
+        $this->actingAs($author)->put(route('marketing.memos.update', $memo), array_replace($payload, [
+            'status' => 'published',
+            'activities' => [['id' => $activity['id'], 'title' => 'Revised offer']],
+        ]))->assertSessionHasNoErrors()->assertRedirect(route('marketing.memos.show', $memo));
+        $this->assertSame($activity['visual_path'], $memo->refresh()->activities()[0]['visual_path']);
+        $this->actingAs($other)->get(route('marketing.memos.pdf', $memo))->assertNotFound();
+    }
+
+    public function test_memo_routes_require_an_active_marketing_account(): void
+    {
+        $this->get('/marketing/memos')->assertRedirect('/login');
+        $this->postJson('/marketing/memos')->assertUnauthorized();
+
+        foreach (array_diff(User::ROLES, [User::MARKETING_ROLE]) as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]));
+            $this->get('/marketing/memos')->assertForbidden();
+            $this->postJson('/marketing/memos')->assertForbidden();
+        }
+
+        $this->actingAs(User::factory()->create(['role' => User::MARKETING_ROLE, 'is_active' => false]));
+        $this->postJson('/marketing/memos')->assertUnauthorized();
+        $this->assertDatabaseCount((new MarketingMemo)->getTable(), 0);
+    }
+}

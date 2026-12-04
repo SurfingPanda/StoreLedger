@@ -7,7 +7,8 @@ export default function WorkspaceMenus({ data, roleLabel, busy, logout }: {
   data: AppData; roleLabel: string; busy: boolean; logout: () => Promise<void>;
 }) {
   const [open, setOpen] = useState<'notifications' | 'account' | null>(null);
-  const inbox = useNotificationInbox(data, open === 'notifications');
+  const operations = data.user?.role !== 'marketing';
+  const inbox = useNotificationInbox(data, open === 'notifications', operations);
   const unread = inbox.result?.unread_count ?? 0;
   const root = useRef<HTMLDivElement>(null);
   const bell = useRef<HTMLButtonElement>(null);
@@ -36,7 +37,7 @@ export default function WorkspaceMenus({ data, roleLabel, busy, logout }: {
     // Outside pointer clicks and Escape are handled above.
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setOpen(null);
   }}>
-    <span className="sr-only" role="status">{inbox.result ? `${unread} unread notifications` : ''}</span>
+    {operations && <><span className="sr-only" role="status">{inbox.result ? `${unread} unread notifications` : ''}</span>
     <div className="topbar-menu-anchor">
       <button ref={bell} className="notification-button" aria-label={`Notifications, ${unread} unread`} aria-expanded={open === 'notifications'} aria-controls="notification-dropdown" onClick={() => setOpen(open === 'notifications' ? null : 'notifications')}>
         <Bell size={19} />{unread > 0 && <span className="notification-unread-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>}
@@ -45,7 +46,7 @@ export default function WorkspaceMenus({ data, roleLabel, busy, logout }: {
         <div className="dropdown-heading"><div><strong>Notifications</strong><p>Requests and updates for your role</p></div><button type="button" className="activity-close" aria-label="Close notifications" onClick={() => { setOpen(null); bell.current?.focus(); }}><X size={16} /></button></div>
         <div className="notification-scroll"><NotificationInbox inbox={inbox} /></div>
       </section>}
-    </div>
+    </div></>}
     <div className="topbar-menu-anchor">
       <button ref={account} className="account-menu-trigger" aria-label="Account options" aria-expanded={open === 'account'} aria-controls="account-dropdown" onClick={() => setOpen(open === 'account' ? null : 'account')}>
         <span className="account-trigger-name"><strong>{data.user?.name}</strong><small>{roleLabel}</small></span>

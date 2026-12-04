@@ -1,9 +1,11 @@
 import { cn } from '@/lib/utils';
 
-export function Brand({ className, logo }: { className?: string; logo: string }) {
+export function Brand({ className, logo, title = 'Operations', subtitle = 'Rental & renewals' }: {
+  className?: string; logo: string; title?: string; subtitle?: string;
+}) {
   return <div className={cn('brand bw-brand', className)} aria-label="BW Superbakeshop">
     <img className="bw-logo" src={logo} alt="" width="250" height="250" />
-    <span className="bw-brand-caption">Operations<span>Rental & renewals</span></span>
+    <span className="bw-brand-caption">{title}<span>{subtitle}</span></span>
   </div>;
 }
 

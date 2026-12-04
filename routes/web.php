@@ -11,6 +11,8 @@ use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\AutomationHealthController;
 use App\Http\Controllers\SecurityAuditController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\MarketingMemoController;
+use App\Http\Controllers\MarketingBarcodeController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +28,29 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'active'])->group(function () {
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::get('/settings', fn (Request $request, AuthController $auth) => $auth->page($request, 'settings'))->name('settings');
+    Route::get('/settings/profile', [ProfileController::class, 'show'])->name('settings.profile');
+    Route::post('/settings/profile', [ProfileController::class, 'update'])->middleware('throttle:10,1')->name('settings.profile.update');
+    Route::post('/settings/password', [ProfileController::class, 'password'])->middleware('throttle:5,1')->name('settings.password.update');
+});
+
+Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () {
+    Route::get('/marketing/barcodes', [MarketingBarcodeController::class, 'index'])->name('marketing.barcodes');
+    Route::get('/marketing/barcodes/records', [MarketingBarcodeController::class, 'records'])->name('marketing.barcodes.records');
+    Route::post('/marketing/barcodes/products', [MarketingBarcodeController::class, 'storeProducts'])->name('marketing.barcodes.products');
+    Route::get('/marketing/barcodes/print', [MarketingBarcodeController::class, 'print'])->name('marketing.barcodes.print');
+    Route::get('/marketing/barcodes/download', [MarketingBarcodeController::class, 'download'])->name('marketing.barcodes.download');
+    Route::get('/marketing/memos', [MarketingMemoController::class, 'index'])->name('marketing.memos');
+    Route::get('/marketing/memos/new', [MarketingMemoController::class, 'create'])->name('marketing.memos.create');
+    Route::post('/marketing/memos', [MarketingMemoController::class, 'store'])->name('marketing.memos.store');
+    Route::get('/marketing/memos/{memo}', [MarketingMemoController::class, 'show'])->whereNumber('memo')->name('marketing.memos.show');
+    Route::get('/marketing/memos/{memo}/edit', [MarketingMemoController::class, 'edit'])->whereNumber('memo')->name('marketing.memos.edit');
+    Route::put('/marketing/memos/{memo}', [MarketingMemoController::class, 'update'])->whereNumber('memo')->name('marketing.memos.update');
+    Route::get('/marketing/memos/{memo}/pdf', [MarketingMemoController::class, 'pdf'])->whereNumber('memo')->name('marketing.memos.pdf');
+});
+
+Route::middleware(['auth', 'active', 'workspace:operations'])->group(function () {
     Route::get('/notifications', [\App\Http\Controllers\InboxController::class, 'index'])->name('notifications');
     Route::post('/notifications/read-all', [\App\Http\Controllers\InboxController::class, 'readAll']);
     Route::post('/notifications/{notification}/read', [\App\Http\Controllers\InboxController::class, 'read'])->whereNumber('notification');
@@ -52,7 +77,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/users', function (Request $request, AuthController $auth) {
         abort_unless($request->user()->role === 'admin', 403);
-        return $auth->page($request, 'users');
+        return $auth->page($request, 'users', ['marketingStarterPassword' => UserManagementController::MARKETING_STARTER_PASSWORD]);
     })->name('users');
     Route::get('/users/records', [UserManagementController::class, 'index'])->name('users.records');
     Route::post('/users/records', [UserManagementController::class, 'store']);
@@ -101,12 +126,6 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/internet-soa/records/{internetSoa}/payment-proof', [InternetSoaController::class, 'paymentProof'])->name('internet-soa.payment-proof');
     Route::get('/internet-soa/{internetSoa}/attachment', [InternetSoaController::class, 'attachment'])->name('internet-soa.attachment');
     Route::get('/internet-soa/{internetSoa}/purchase-request', [InternetSoaController::class, 'purchaseRequest'])->name('internet-soa.purchase-request');
-    Route::get('/settings', function (Request $request, AuthController $auth) {
-        return $auth->page($request, 'settings');
-    })->name('settings');
-    Route::get('/settings/profile', [ProfileController::class, 'show'])->name('settings.profile');
-    Route::post('/settings/profile', [ProfileController::class, 'update'])->middleware('throttle:10,1')->name('settings.profile.update');
-    Route::post('/settings/password', [ProfileController::class, 'password'])->middleware('throttle:5,1')->name('settings.password.update');
     Route::get('/settings/notifications', [NotificationSettingsController::class, 'index'])->name('settings.notifications');
     Route::post('/settings/notifications', [NotificationSettingsController::class, 'store']);
     Route::get('/utak-pos', fn (Request $request, AuthController $auth) => $auth->page($request, 'utak-pos'))->name('utak-pos');
@@ -128,5 +147,4 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/dashboard', fn (Request $request, AuthController $auth) => $auth->page($request, 'dashboard'))->name('dashboard');
     Route::get('/dashboard/records', [DashboardController::class, 'index'])->name('dashboard.records');
     Route::get('/dashboard/activity', [DashboardController::class, 'activity'])->name('dashboard.activity');
-    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 });

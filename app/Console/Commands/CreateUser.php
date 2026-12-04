@@ -7,10 +7,11 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\Rule;
 
 class CreateUser extends Command
 {
-    protected $signature = 'app:create-user {--role=admin : admin, it, accounting, finance, or rso}';
+    protected $signature = 'app:create-user {--role=admin : admin, it, accounting, finance, rso, or marketing}';
     protected $description = 'Create a workspace account with a securely entered password';
 
     public function handle(): int
@@ -23,7 +24,7 @@ class CreateUser extends Command
         ];
         $data['password_confirmation'] = $this->secret('Confirm password');
         $validator = Validator::make($data, [
-            'role' => ['required', 'in:admin,it,accounting,finance,rso'],
+            'role' => ['required', Rule::in(User::ROLES)],
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:254', 'unique:users'],
             'password' => ['required', 'confirmed', Password::min(12), 'max:128'],

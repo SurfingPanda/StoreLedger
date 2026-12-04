@@ -20,11 +20,17 @@ export default function AccountSettings({ data, onProfileChange }: { data: AppDa
   const [errorSection, setErrorSection] = useState<'profile' | 'password'>('profile');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const emailLocked = ['rso', 'accounting', 'admin', 'finance'].includes(data.user?.role ?? '');
+  const emailLocked = ['rso', 'accounting', 'admin', 'finance', 'marketing'].includes(data.user?.role ?? '');
   const changedEmail = !emailLocked && email.trim().toLowerCase() !== data.user?.email.toLowerCase();
-  const role = ({ admin: 'Admin', accounting: 'Accounting', finance: 'Finance', rso: 'RSO', it: 'IT' } as Record<string, string>)[data.user?.role ?? ''] ?? 'Team';
+  const changedName = name.trim() !== (data.user?.name ?? '').trim();
+  const canSaveProfile = Boolean(name.trim())
+    && (changedName || changedEmail)
+    && (!changedEmail || Boolean(email.trim() && profilePassword));
+  const canUpdatePassword = Boolean(currentPassword && password && confirmation);
+  const role = ({ admin: 'Admin', accounting: 'Accounting', finance: 'Finance', rso: 'RSO', it: 'IT', marketing: 'Marketing' } as Record<string, string>)[data.user?.role ?? ''] ?? 'Team';
   async function save(event: FormEvent, section: 'profile' | 'password') {
-    event.preventDefault(); if (guard.current) return;
+    event.preventDefault();
+    if (guard.current || !(section === 'profile' ? canSaveProfile : canUpdatePassword)) return;
     setSection(section);
     guard.current = true; setSaving(section); setError(''); setSuccess(''); setErrors({}); setErrorSection(section);
     try {
@@ -63,7 +69,7 @@ export default function AccountSettings({ data, onProfileChange }: { data: AppDa
             {changedEmail && <div className="field-group"><label htmlFor="profile-current-password">Current password *</label><Input id="profile-current-password" type="password" autoComplete="current-password" required value={profilePassword} onChange={event => setProfilePassword(event.target.value)} {...field('profile', 'current_password')} /><p className="account-field-hint">Confirm your current password to change your email address.</p>{fieldError('profile', 'current_password')}</div>}
             <div className="account-settings-note"><ShieldCheck size={16} /><p>Your access role is <strong>{role}</strong>. Contact an admin if your role needs to change.</p></div>
           </fieldset>
-          <div className="account-settings-actions"><Button type="submit" size="sm" disabled={!!saving}>{saving === 'profile' ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}{saving === 'profile' ? 'Saving...' : 'Save profile'}</Button></div>
+          <div className="account-settings-actions"><Button type="submit" size="sm" disabled={!!saving || !canSaveProfile}>{saving === 'profile' ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}{saving === 'profile' ? 'Saving...' : 'Save profile'}</Button></div>
         </form>
       </section>
       <section className="register-panel account-settings-card account-password-card"><div className="section-heading"><div><h2><KeyRound size={18} />Change password</h2><p>Use a strong password that you do not use elsewhere.</p></div></div>
@@ -71,12 +77,12 @@ export default function AccountSettings({ data, onProfileChange }: { data: AppDa
           <fieldset disabled={!!saving}>
             {error && errorSection === 'password' && <div className="form-alert" role="alert">{error}</div>}
             <div className="field-group"><label htmlFor="account-current-password">Current password *</label><Input id="account-current-password" type={showPasswords ? 'text' : 'password'} autoComplete="current-password" required maxLength={1024} value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} {...field('password', 'current_password')} />{fieldError('password', 'current_password')}</div>
-            <div className="field-group"><label htmlFor="account-new-password">New password *</label><Input id="account-new-password" type={showPasswords ? 'text' : 'password'} autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} {...field('password', 'password')} /><p className="account-field-hint">At least 12 characters. Choose a different password from your current one.</p>{fieldError('password', 'password')}</div>
-            <div className="field-group"><label htmlFor="account-password-confirmation">Confirm new password *</label><Input id="account-password-confirmation" type={showPasswords ? 'text' : 'password'} autoComplete="new-password" required minLength={12} maxLength={128} value={confirmation} onChange={event => setConfirmation(event.target.value)} {...field('password', 'password_confirmation')} />{fieldError('password', 'password_confirmation')}</div>
+            <div className="field-group"><label htmlFor="account-new-password">New password *</label><Input id="account-new-password" type={showPasswords ? 'text' : 'password'} autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} {...field('password', 'password')} /><p className="account-field-hint">At least 8 characters. Choose a different password from your current one.</p>{fieldError('password', 'password')}</div>
+            <div className="field-group"><label htmlFor="account-password-confirmation">Confirm new password *</label><Input id="account-password-confirmation" type={showPasswords ? 'text' : 'password'} autoComplete="new-password" required minLength={8} maxLength={128} value={confirmation} onChange={event => setConfirmation(event.target.value)} {...field('password', 'password_confirmation')} />{fieldError('password', 'password_confirmation')}</div>
             <button className="account-password-toggle" type="button" aria-pressed={showPasswords} onClick={() => setShowPasswords(value => !value)}>{showPasswords ? <EyeOff size={15} /> : <Eye size={15} />}{showPasswords ? 'Hide passwords' : 'Show passwords'}</button>
             <p className="account-field-hint">After changing your password, other sessions will be signed out. You will stay signed in here.</p>
           </fieldset>
-          <div className="account-settings-actions"><Button type="submit" size="sm" disabled={!!saving}>{saving === 'password' ? <LoaderCircle size={16} className="animate-spin" /> : <KeyRound size={16} />}{saving === 'password' ? 'Updating...' : 'Update password'}</Button></div>
+          <div className="account-settings-actions"><Button type="submit" size="sm" disabled={!!saving || !canUpdatePassword}>{saving === 'password' ? <LoaderCircle size={16} className="animate-spin" /> : <KeyRound size={16} />}{saving === 'password' ? 'Updating...' : 'Update password'}</Button></div>
         </form>
       </section>
     </div>
