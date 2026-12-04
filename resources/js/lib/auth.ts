@@ -1,9 +1,6 @@
 export type AppData = {
-  assets: { mascot: string; logo: string };
-  page: 'landing' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users' | 'marketing-memos' | 'marketing-barcodes';
-  marketingStarterPassword?: string;
-  barcodeCategories?: Record<string, string>;
-  barcodePrefixes?: Record<'bw' | 'asset', string>;
+  assets: { mascot: string; logo: string; directoryModalSheet: string; directoryDashboardSheet: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
+  page: 'landing' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
   renewalId?: number;
   email: string;
   loggedOut?: boolean;
