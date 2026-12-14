@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    @if($preview)
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'">
+    @endif
     <title>{{ $memo->memo_number }} - {{ $memo->subject }}</title>
     <style>
         @page { margin:112pt 28pt 32pt; }
@@ -41,6 +44,16 @@
         .products { font-size:8.5pt; }
         .products thead { display:table-header-group; }
         .products td { vertical-align:top; }
+        @if($preview)
+            html { background:#f3f5f9; }
+            body { box-sizing:border-box; max-width:816px; min-height:100vh; margin:0 auto; padding:clamp(12px,4vw,38px); background:#fff; }
+            .letterhead { position:relative; inset:auto; margin-bottom:10pt; }
+            @media(max-width:480px) {
+                .letterhead { display:flex; gap:8px; align-items:start; justify-content:space-between; height:auto; padding-bottom:8pt; }
+                .letterhead .brand, .letterhead .office { position:static; }
+                .letterhead img { width:55pt; display:block; }
+            }
+        @endif
     </style>
 </head>
 <body>
@@ -49,7 +62,7 @@
     <table class="memo-header">
         <tr><th scope="row" class="field-label">To</th><td class="field-value">{{ $memo->recipient }}</td><th scope="row" class="document">Document Number</th><td class="document">{{ $memo->memo_number }}</td></tr>
         <tr><th scope="row">From</th><td>{{ $memo->sender }}</td><th scope="row" class="document">Subject</th><td class="document">{{ $memo->subject }}</td></tr>
-        <tr><th scope="row">Date</th><td>{{ $memo->issue_date->format('F j, Y') }}</td><td></td><td></td></tr>
+        <tr><th scope="row">Date</th><td>{{ $memo->issue_date?->format('F j, Y') }}</td><td></td><td></td></tr>
     </table>
 
     @if($memo->body)
@@ -66,7 +79,11 @@
                 @foreach($activities as $activity)
                     <tr>
                         <td class="visual">
-                            @if($activity['visual']) <img src="{{ $activity['visual'] }}" alt="Promo key visual"> @endif
+                            @if(isset($activity['local_visual']))
+                                <img data-memo-local-visual="{{ $activity['local_visual'] }}" alt="Promo key visual">
+                            @elseif($activity['visual'])
+                                <img src="{{ $activity['visual'] }}" alt="Promo key visual">
+                            @endif
                         </td>
                         <td class="details">
                             @if(!empty($activity['title'])) <div class="promo-heading">PROMO: {{ $activity['title'] }}</div> @endif

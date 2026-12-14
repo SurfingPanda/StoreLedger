@@ -114,8 +114,84 @@ const initializeMemoTable = (section) => {
     section.querySelector('[data-products-editor]').hidden = false;
 };
 
+function initializeMemoPreview(target) {
+    const form = target.querySelector('[data-memo-preview-url]');
+    if (!form) return;
+
+    const dialog = target.querySelector('[data-memo-preview]');
+    const status = dialog.querySelector('[data-memo-preview-status]');
+    const frame = dialog.querySelector('iframe');
+    let request;
+    const imageUrls = [];
+
+    dialog.addEventListener('close', () => {
+        request?.abort();
+        frame.removeAttribute('srcdoc');
+        frame.hidden = true;
+        imageUrls.forEach(url => URL.revokeObjectURL(url));
+        imageUrls.length = 0;
+    });
+
+    target.querySelector('[data-open-memo-preview]').addEventListener('click', async () => {
+        status.hidden = false;
+        status.textContent = 'Preparing preview…';
+        dialog.showModal();
+
+        const data = new FormData(form);
+        data.delete('_method');
+        const localVisuals = new Map();
+        for (const [name, file] of [...data]) {
+            const visual = /^activities\[(\d+)\]\[visual\]$/.exec(name);
+            if (!visual) continue;
+            data.delete(name);
+            if (file.size && ['image/jpeg', 'image/png'].includes(file.type)) {
+                data.set(name, 'local');
+                localVisuals.set(visual[1], file);
+            }
+        }
+        const controller = new AbortController();
+        request = controller;
+
+        try {
+            const response = await fetch(form.dataset.memoPreviewUrl, {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                body: data,
+                signal: controller.signal,
+                redirect: 'error',
+            });
+            if (response.status === 422) {
+                const { message } = await response.json();
+                throw new Error(message);
+            }
+            if (!response.ok || !response.headers.get('Content-Type')?.includes('text/html')) {
+                throw new Error('The preview could not be generated. Please try again.');
+            }
+
+            const html = await response.text();
+            if (controller.signal.aborted) return;
+            const preview = new DOMParser().parseFromString(html, 'text/html');
+            preview.querySelectorAll('[data-memo-local-visual]').forEach(image => {
+                const file = localVisuals.get(image.dataset.memoLocalVisual);
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                imageUrls.push(url);
+                image.src = url;
+            });
+            frame.srcdoc = '<!doctype html>' + preview.documentElement.outerHTML;
+            frame.hidden = false;
+            status.hidden = true;
+        } catch (error) {
+            if (!controller.signal.aborted) {
+                status.textContent = error.message || 'The preview could not be generated. Please try again.';
+            }
+        }
+    });
+}
+
 document.addEventListener('marketing-memo-mounted', ({ target }) => {
     if (!(target instanceof HTMLElement)) return;
+    initializeMemoPreview(target);
     target.querySelectorAll('[data-memo-product-table]').forEach(initializeMemoTable);
     const section = target.querySelector('[data-activities]');
     if (!section) return;

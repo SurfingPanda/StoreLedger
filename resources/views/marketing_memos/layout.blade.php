@@ -55,6 +55,11 @@
     .memo-status.published { color:#166534; background:#dcfce7; }
     .memo-pagination { margin-top:16px; }
     .memo-preview { display:block; width:100%; height:75vh; margin-top:16px; border:1px solid #dce4ef; border-radius:8px; background:#f3f5f9; }
+    .memo-preview-dialog { width:min(960px,calc(100% - 24px)); max-height:calc(100% - 24px); margin:auto; padding:16px; border:1px solid #dce4ef; border-radius:12px; background:#fff; color:#17223e; }
+    .memo-preview-dialog::backdrop { background:#17223e99; }
+    .memo-preview-dialog .memo-toolbar { margin-bottom:12px; }
+    .memo-preview-dialog .memo-preview { height:72dvh; margin-top:0; }
+    .memo-preview-dialog [hidden] { display:none; }
     .memo-product-table { min-width:0; padding:12px; margin:0; border:1px solid #dce4ef; border-radius:8px; color:#253450; }
     .memo-product-table legend { padding:0 5px; font-size:.88rem; font-weight:600; }
     .memo-product-table p { margin:0 0 10px; }

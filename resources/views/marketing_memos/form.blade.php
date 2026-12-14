@@ -4,7 +4,10 @@
 <section class="memo-panel">
     <div class="memo-toolbar">
         <h2>{{ $memo->exists ? 'Edit Memo' : 'New Memo' }}</h2>
-        <a class="memo-btn" href="{{ route('marketing.memos') }}">Memo Registry</a>
+        <div class="memo-actions">
+            <button type="button" class="memo-btn" aria-haspopup="dialog" data-open-memo-preview>Preview</button>
+            <a class="memo-btn" href="{{ route('marketing.memos') }}">Memo Registry</a>
+        </div>
     </div>
 
     @if($errors->any())
@@ -15,7 +18,7 @@
         </ul>
     @endif
 
-    <form method="POST" enctype="multipart/form-data" action="{{ $memo->exists ? route('marketing.memos.update', $memo) : route('marketing.memos.store') }}">
+    <form method="POST" enctype="multipart/form-data" action="{{ $memo->exists ? route('marketing.memos.update', $memo) : route('marketing.memos.store') }}" data-memo-preview-url="{{ route('marketing.memos.preview', $memo->exists ? ['memo' => $memo] : []) }}">
         @csrf
         @if($memo->exists) @method('PUT') @endif
         <div class="memo-sheet">
@@ -73,6 +76,15 @@
         </details>
         <button type="submit" class="memo-btn memo-btn-primary">Save Memo</button>
     </form>
+
+    <dialog class="memo-preview-dialog" aria-labelledby="memo-preview-title" data-memo-preview>
+        <div class="memo-toolbar">
+            <h2 id="memo-preview-title">Memo Preview</h2>
+            <form method="dialog"><button class="memo-btn" autofocus>Close</button></form>
+        </div>
+        <p role="status" data-memo-preview-status></p>
+        <iframe class="memo-preview" title="Draft memo preview" sandbox="allow-same-origin" hidden></iframe>
+    </dialog>
 </section>
 @endsection
 

@@ -44,6 +44,7 @@ Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () 
     Route::get('/marketing/memos', [MarketingMemoController::class, 'index'])->name('marketing.memos');
     Route::get('/marketing/memos/new', [MarketingMemoController::class, 'create'])->name('marketing.memos.create');
     Route::post('/marketing/memos', [MarketingMemoController::class, 'store'])->name('marketing.memos.store');
+    Route::post('/marketing/memos/preview/{memo?}', [MarketingMemoController::class, 'preview'])->whereNumber('memo')->name('marketing.memos.preview');
     Route::get('/marketing/memos/{memo}', [MarketingMemoController::class, 'show'])->whereNumber('memo')->name('marketing.memos.show');
     Route::get('/marketing/memos/{memo}/edit', [MarketingMemoController::class, 'edit'])->whereNumber('memo')->name('marketing.memos.edit');
     Route::put('/marketing/memos/{memo}', [MarketingMemoController::class, 'update'])->whereNumber('memo')->name('marketing.memos.update');

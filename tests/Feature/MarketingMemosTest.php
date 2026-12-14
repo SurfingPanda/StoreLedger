@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -98,6 +99,14 @@ class MarketingMemosTest extends TestCase
         $this->get(route('marketing.memos', ['month' => 3]))->assertOk()->assertDontSee($memo->memo_number);
         $this->get(route('marketing.memos.show', $memo))->assertOk()->assertSee('Download PDF');
         $this->get(route('marketing.memos.edit', $memo))->assertOk()->assertSee('Launch offer');
+        $this->post(route('marketing.memos.preview', $memo), [
+            'subject' => 'Unsaved edits',
+            'activities' => [['id' => $activity['id'], 'title' => 'Revised offer', 'remove_visual' => '1']],
+        ], ['Accept' => 'application/json'])->assertOk()
+            ->assertSee('Unsaved edits')->assertSee('Revised offer')->assertDontSee('alt="Promo key visual"', false);
+        $this->assertSame('Campaign schedule', $memo->refresh()->subject);
+        $this->assertSame($activity, $memo->activities()[0]);
+        Storage::disk('local')->assertExists($activity['visual_path']);
         $response = $this->get(route('marketing.memos.pdf', ['memo' => $memo, 'download' => 1]));
         $response->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertDownload('MEMO-MKT-001.pdf');
         $this->assertStringStartsWith('%PDF-', $response->getContent());
@@ -106,6 +115,7 @@ class MarketingMemosTest extends TestCase
         $this->get(route('marketing.memos.show', $memo))->assertNotFound();
         $this->get(route('marketing.memos.edit', $memo))->assertNotFound();
         $this->get(route('marketing.memos.pdf', $memo))->assertNotFound();
+        $this->postJson(route('marketing.memos.preview', $memo))->assertNotFound();
         $this->put(route('marketing.memos.update', $memo), $payload)->assertNotFound();
 
         $this->actingAs($author)->put(route('marketing.memos.update', $memo), array_replace($payload, [
@@ -114,6 +124,46 @@ class MarketingMemosTest extends TestCase
         ]))->assertSessionHasNoErrors()->assertRedirect(route('marketing.memos.show', $memo));
         $this->assertSame($activity['visual_path'], $memo->refresh()->activities()[0]['visual_path']);
         $this->actingAs($other)->get(route('marketing.memos.pdf', $memo))->assertNotFound();
+    }
+
+    public function test_marketing_can_preview_an_incomplete_memo_with_a_browser_local_visual(): void
+    {
+        Storage::fake('local');
+        config(['security.uploads.driver' => 'defender', 'security.uploads.defender_binary' => PHP_BINARY]);
+        Process::fake([Process::result(exitCode: 2)]);
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $url = route('marketing.memos.preview');
+
+        $this->actingAs($author)->withoutVite()->get(route('marketing.memos.create'))
+            ->assertOk()->assertSee('data-open-memo-preview', false)->assertSee($url);
+        $response = $this->post($url, [
+            'body' => 'Unsaved memo <script>alert(1)</script>',
+            'activities' => [
+                0 => ['title' => 'Launch offer', 'pricing_table' => "Description\tPrice\nOffer\t195"],
+                4 => ['visual' => 'local'],
+            ],
+        ], ['Accept' => 'application/json']);
+
+        $response->assertOk()->assertSee('Unsaved memo')->assertSee('Launch offer')->assertSee('195')
+            ->assertSee('data-memo-local-visual="4"', false)->assertDontSee('<script>', false);
+
+        $this->post($url, [
+            'activities' => [['visual' => UploadedFile::fake()->image('visual.png', 120, 120)]],
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('activities.0.visual');
+
+        Process::assertNothingRan();
+        $this->post(route('marketing.memos.store'), [
+            'memo_number' => 'MEMO-PREVIEW',
+            'recipient' => 'Store managers',
+            'sender' => 'Marketing Communications Group',
+            'subject' => 'Campaign schedule',
+            'issue_date' => '2026-12-14',
+            'status' => 'draft',
+            'activities' => [['visual' => UploadedFile::fake()->image('visual.png', 120, 120)]],
+        ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('activities.0.visual');
+        Process::assertRan(fn ($process) => in_array('-Scan', $process->command, true));
+        $this->assertDatabaseCount('marketing_memos', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles('marketing-memos'));
     }
 
     public function test_memo_routes_require_an_active_marketing_account(): void

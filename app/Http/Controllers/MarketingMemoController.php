@@ -84,16 +84,12 @@ class MarketingMemoController extends Controller
 
         $activities = array_map(function (array $activity) {
             $activity['visual'] = $this->activityVisual($activity['visual_path'] ?? null);
-            $activity['pricing_rows'] = $this->productRows($activity['pricing_table'] ?? null);
-            $activity['allocation_rows'] = $this->productRows($activity['allocation_table'] ?? null);
 
             return $activity;
         }, $memo->activities());
 
-        $logo = 'data:image/png;base64,' . base64_encode(file_get_contents(public_path('marketing-dr-logo.png')));
-        $productRows = $this->productRows($memo->product_table);
         $pdf = new Dompdf(new Options(['isRemoteEnabled' => false]));
-        $pdf->loadHtml(view('marketing_memos.print', compact('memo', 'logo', 'activities', 'productRows'))->render(), 'UTF-8');
+        $pdf->loadHtml($this->documentView($memo, $activities)->render(), 'UTF-8');
         $pdf->setPaper('letter');
         $pdf->render();
         $disposition = $request->boolean('download') ? 'attachment' : 'inline';
@@ -105,6 +101,48 @@ class MarketingMemoController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'SAMEORIGIN',
         ]);
+    }
+
+    public function preview(Request $request, ?MarketingMemo $memo = null)
+    {
+        if ($memo) {
+            $this->ensureOwner($request, $memo);
+        }
+
+        $data = $this->validateMemo($request, $memo ?? new MarketingMemo, preview: true);
+        $savedActivities = array_column($memo?->activities() ?? [], null, 'id');
+        $activities = [];
+        foreach ($data['activities'] ?? [] as $index => $activity) {
+            $localVisual = ($activity['visual'] ?? null) === 'local';
+            $path = empty($activity['remove_visual']) ? ($savedActivities[$activity['id'] ?? '']['visual_path'] ?? null) : null;
+            unset($activity['id'], $activity['visual'], $activity['remove_visual']);
+
+            if (!$localVisual && !$path && !array_filter($activity, fn ($value) => $value !== null && $value !== '')) {
+                continue;
+            }
+
+            $activity['visual'] = $localVisual ? null : $this->activityVisual($path);
+            $activity['local_visual'] = $localVisual ? $index : null;
+            $activities[] = $activity;
+        }
+
+        return response($this->documentView(new MarketingMemo($data), $activities, preview: true))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function documentView(MarketingMemo $memo, array $activities, bool $preview = false)
+    {
+        $activities = array_map(function (array $activity) {
+            $activity['pricing_rows'] = $this->productRows($activity['pricing_table'] ?? null);
+            $activity['allocation_rows'] = $this->productRows($activity['allocation_table'] ?? null);
+
+            return $activity;
+        }, $activities);
+
+        $logo = 'data:image/png;base64,' . base64_encode(file_get_contents(public_path('marketing-dr-logo.png')));
+        $productRows = $this->productRows($memo->product_table);
+
+        return view('marketing_memos.print', compact('memo', 'logo', 'activities', 'productRows', 'preview'));
     }
 
     private function page(Request $request, string $name, array $data)
@@ -131,23 +169,23 @@ class MarketingMemoController extends Controller
         abort_unless($memo->user_id === $request->user()->id, 404);
     }
 
-    private function save(Request $request, MarketingMemo $memo)
+    private function validateMemo(Request $request, MarketingMemo $memo, bool $preview = false): array
     {
-        if ($memo->exists) {
-            $this->ensureOwner($request, $memo);
-        } else {
-            $memo->user_id = $request->user()->id;
+        $presence = $preview ? 'nullable' : 'required';
+        $numberRules = [$presence, 'string', 'max:80', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_.-]*\z/'];
+        if (!$preview) {
+            $numberRules[] = Rule::unique('marketing_memos')->ignore($memo);
         }
 
         $data = $request->validate([
-            'memo_number' => ['required', 'string', 'max:80', 'regex:/\A[A-Za-z0-9][A-Za-z0-9_.-]*\z/', Rule::unique('marketing_memos')->ignore($memo)],
-            'subject' => ['required', 'string', 'max:255'],
-            'recipient' => ['required', 'string', 'max:255'],
-            'sender' => ['required', 'string', 'max:255'],
-            'issue_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:2100-12-31'],
+            'memo_number' => $numberRules,
+            'subject' => [$presence, 'string', 'max:255'],
+            'recipient' => [$presence, 'string', 'max:255'],
+            'sender' => [$presence, 'string', 'max:255'],
+            'issue_date' => [$presence, 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:2100-12-31'],
             'month_code' => ['nullable', 'integer', 'between:1,12'],
             'page_number' => ['nullable', 'integer', 'between:1,99999'],
-            'status' => ['required', Rule::in(array_keys(MarketingMemo::STATUSES))],
+            'status' => [$presence, Rule::in(array_keys(MarketingMemo::STATUSES))],
             'body' => ['nullable', 'string', 'max:12000'],
             'product_table' => ['nullable', 'string', 'max:10000'],
             'activities_present' => ['sometimes', 'accepted'],
@@ -163,13 +201,14 @@ class MarketingMemoController extends Controller
             'activities.*.controls' => ['nullable', 'string', 'max:300'],
             'activities.*.pricing_table' => ['nullable', 'string', 'max:2000'],
             'activities.*.allocation_table' => ['nullable', 'string', 'max:2000'],
-            'activities.*.visual' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:4096', 'dimensions:max_width=3000,max_height=3000'],
+            'activities.*.visual' => $preview
+                ? ['nullable', 'string', Rule::in(['local'])]
+                : ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:4096', 'dimensions:max_width=3000,max_height=3000'],
             'activities.*.remove_visual' => ['sometimes', 'boolean'],
         ]);
 
         $this->validateProductTable($data['product_table'] ?? null);
-        $activities = $data['activities'] ?? [];
-        foreach ($activities as $index => $activity) {
+        foreach ($data['activities'] ?? [] as $index => $activity) {
             foreach (['pricing_table', 'allocation_table'] as $field) {
                 $this->validateProductTable($activity[$field] ?? null, "activities.$index.$field", 5, 5, 55);
             }
@@ -179,6 +218,20 @@ class MarketingMemoController extends Controller
                 }
             }
         }
+
+        return $data;
+    }
+
+    private function save(Request $request, MarketingMemo $memo)
+    {
+        if ($memo->exists) {
+            $this->ensureOwner($request, $memo);
+        } else {
+            $memo->user_id = $request->user()->id;
+        }
+
+        $data = $this->validateMemo($request, $memo);
+        $activities = $data['activities'] ?? [];
         $data['body'] ??= '';
         $data['month_code'] ??= (int) substr($data['issue_date'], 5, 2);
         $disk = Storage::disk('local');
