@@ -35,6 +35,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () {
+<<<<<<< HEAD
     Route::get('/marketing', fn () => redirect()->route('marketing.memo.create'))->name('marketing.workspace');
     Route::get('/marketing/memos/new', [MarketingDocumentController::class, 'create'])->name('marketing.memo.create');
     Route::post('/marketing/documents', [MarketingDocumentController::class, 'store'])->name('marketing.documents.store');
@@ -42,6 +43,21 @@ Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () 
     Route::post('/marketing/documents/{document}/rename', [MarketingDocumentController::class, 'rename'])->whereNumber('document')->name('marketing.documents.rename');
     Route::post('/marketing/documents/{document}/duplicate', [MarketingDocumentController::class, 'duplicate'])->whereNumber('document')->name('marketing.documents.duplicate');
     Route::post('/marketing/documents/pdf', [MarketingDocumentController::class, 'pdf'])->name('marketing.documents.pdf');
+=======
+    Route::get('/marketing/barcodes', [MarketingBarcodeController::class, 'index'])->name('marketing.barcodes');
+    Route::get('/marketing/barcodes/records', [MarketingBarcodeController::class, 'records'])->name('marketing.barcodes.records');
+    Route::post('/marketing/barcodes/products', [MarketingBarcodeController::class, 'storeProducts'])->name('marketing.barcodes.products');
+    Route::get('/marketing/barcodes/print', [MarketingBarcodeController::class, 'print'])->name('marketing.barcodes.print');
+    Route::get('/marketing/barcodes/download', [MarketingBarcodeController::class, 'download'])->name('marketing.barcodes.download');
+    Route::get('/marketing/memos', [MarketingMemoController::class, 'index'])->name('marketing.memos');
+    Route::get('/marketing/memos/new', [MarketingMemoController::class, 'create'])->name('marketing.memos.create');
+    Route::post('/marketing/memos', [MarketingMemoController::class, 'store'])->name('marketing.memos.store');
+    Route::post('/marketing/memos/preview/{memo?}', [MarketingMemoController::class, 'preview'])->whereNumber('memo')->name('marketing.memos.preview');
+    Route::get('/marketing/memos/{memo}', [MarketingMemoController::class, 'show'])->whereNumber('memo')->name('marketing.memos.show');
+    Route::get('/marketing/memos/{memo}/edit', [MarketingMemoController::class, 'edit'])->whereNumber('memo')->name('marketing.memos.edit');
+    Route::put('/marketing/memos/{memo}', [MarketingMemoController::class, 'update'])->whereNumber('memo')->name('marketing.memos.update');
+    Route::get('/marketing/memos/{memo}/pdf', [MarketingMemoController::class, 'pdf'])->whereNumber('memo')->name('marketing.memos.pdf');
+>>>>>>> c0f5c070d79d19f7d14d88c1a2b82256b46b483d
 });
 
 Route::middleware(['auth', 'active', 'workspace:operations'])->group(function () {
