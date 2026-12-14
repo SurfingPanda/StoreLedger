@@ -7,12 +7,11 @@ use App\Http\Controllers\InternetSoaController;
 use App\Http\Controllers\BillingSoaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\MarketingDocumentController;
 use App\Http\Controllers\DirectoryController;
 use App\Http\Controllers\AutomationHealthController;
 use App\Http\Controllers\SecurityAuditController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\MarketingMemoController;
-use App\Http\Controllers\MarketingBarcodeController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -36,18 +35,13 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () {
-    Route::get('/marketing/barcodes', [MarketingBarcodeController::class, 'index'])->name('marketing.barcodes');
-    Route::get('/marketing/barcodes/records', [MarketingBarcodeController::class, 'records'])->name('marketing.barcodes.records');
-    Route::post('/marketing/barcodes/products', [MarketingBarcodeController::class, 'storeProducts'])->name('marketing.barcodes.products');
-    Route::get('/marketing/barcodes/print', [MarketingBarcodeController::class, 'print'])->name('marketing.barcodes.print');
-    Route::get('/marketing/barcodes/download', [MarketingBarcodeController::class, 'download'])->name('marketing.barcodes.download');
-    Route::get('/marketing/memos', [MarketingMemoController::class, 'index'])->name('marketing.memos');
-    Route::get('/marketing/memos/new', [MarketingMemoController::class, 'create'])->name('marketing.memos.create');
-    Route::post('/marketing/memos', [MarketingMemoController::class, 'store'])->name('marketing.memos.store');
-    Route::get('/marketing/memos/{memo}', [MarketingMemoController::class, 'show'])->whereNumber('memo')->name('marketing.memos.show');
-    Route::get('/marketing/memos/{memo}/edit', [MarketingMemoController::class, 'edit'])->whereNumber('memo')->name('marketing.memos.edit');
-    Route::put('/marketing/memos/{memo}', [MarketingMemoController::class, 'update'])->whereNumber('memo')->name('marketing.memos.update');
-    Route::get('/marketing/memos/{memo}/pdf', [MarketingMemoController::class, 'pdf'])->whereNumber('memo')->name('marketing.memos.pdf');
+    Route::get('/marketing', fn () => redirect()->route('marketing.memo.create'))->name('marketing.workspace');
+    Route::get('/marketing/memos/new', [MarketingDocumentController::class, 'create'])->name('marketing.memo.create');
+    Route::post('/marketing/documents', [MarketingDocumentController::class, 'store'])->name('marketing.documents.store');
+    Route::post('/marketing/documents/{document}', [MarketingDocumentController::class, 'update'])->whereNumber('document')->name('marketing.documents.update');
+    Route::post('/marketing/documents/{document}/rename', [MarketingDocumentController::class, 'rename'])->whereNumber('document')->name('marketing.documents.rename');
+    Route::post('/marketing/documents/{document}/duplicate', [MarketingDocumentController::class, 'duplicate'])->whereNumber('document')->name('marketing.documents.duplicate');
+    Route::post('/marketing/documents/pdf', [MarketingDocumentController::class, 'pdf'])->name('marketing.documents.pdf');
 });
 
 Route::middleware(['auth', 'active', 'workspace:operations'])->group(function () {

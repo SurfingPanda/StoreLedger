@@ -31,6 +31,7 @@ class AuthController extends Controller
             'assets' => [
                 'mascot' => asset('images/Full Moymoy 2.png'),
                 'logo' => asset('images/logo.png'),
+                'memoLogo' => $page === 'marketing-document-create' ? 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('marketing-dr-logo.png'))) : '',
                 'directoryModalSheet' => asset('front_end_image/Billing Modal UI Asset Sheet.png'),
                 'directoryDashboardSheet' => asset('front_end_image/Stores & Suppliers UI Asset Sheet.png'),
                 'rentalIllustration' => asset('front_end_image/Financial Rental SOA Illustration.png'),
@@ -46,8 +47,9 @@ class AuthController extends Controller
                 'home' => route('home'),
                 'login' => route('login'),
                 'logout' => route('logout'),
-                'marketingMemos' => route('marketing.memos'),
-                'marketingBarcodes' => route('marketing.barcodes'),
+                'marketingCreate' => route('marketing.memo.create', ['fresh' => 1]),
+                'marketingSave' => route('marketing.documents.store'),
+                'marketingPdf' => route('marketing.documents.pdf'),
                 'forgotPassword' => route('password.request'),
                 'sendResetLink' => route('password.email'),
                 'resetPassword' => route('password.update'),
@@ -111,7 +113,7 @@ class AuthController extends Controller
         $intended = $request->session()->pull('url.intended');
         $role = $request->user()->role;
         $redirect = match ($role) {
-            User::MARKETING_ROLE => route('marketing.memos'),
+            User::MARKETING_ROLE => route('marketing.memo.create'),
             'accounting', 'finance' => $intended ?? route('utak-pos'),
             default => $intended ?? route('dashboard'),
         };

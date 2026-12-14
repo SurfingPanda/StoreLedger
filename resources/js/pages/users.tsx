@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { post, RequestError, type AppData } from '@/lib/auth';
+import { showSuccess } from '@/lib/alerts';
 
 type Account = { id: number; name: string; email: string; role: string; is_active: boolean; created_at: string; last_login_at: string | null };
 type Results = { users: { data: Account[]; total: number; last_page: number; from: number | null; to: number | null }; summary: { total: number; active: number; disabled: number; admins: number }; current_user_id: number };
@@ -18,7 +19,7 @@ const roles: Record<string, { label: string; detail: string }> = {
   finance: { label: 'Finance', detail: 'Record payments, attach payment proof, and add comments.' },
   it: { label: 'IT', detail: 'Review the dashboard, monitoring records, and request history.' },
   rso: { label: 'RSO', detail: 'Review requests and receive configured workflow email updates.' },
-  marketing: { label: 'Marketing', detail: 'Create and view your own memos and generate barcodes in the Marketing workspace.' },
+  marketing: { label: 'Marketing', detail: 'Create, format, and save branded memos in the document editor.' },
 };
 const date = (value: string | null) => value ? new Date(value).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' }) : 'Not recorded';
 
@@ -46,7 +47,6 @@ export default function Users({ data }: { data: AppData }) {
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState<Record<string, string[]>>({});
-  const [success, setSuccess] = useState('');
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setLoadError('');
     const url = new URL(data.urls.userRecords);
@@ -86,7 +86,7 @@ export default function Users({ data }: { data: AppData }) {
   const fieldError = (key: string) => errors[key] && <p className="field-error" id={`user-${key}-error`} role="alert">{errors[key][0]}</p>;
   async function save(event: FormEvent) {
     event.preventDefault(); if (!editor || guard.current) return;
-    guard.current = true; setSaving(true); setError(''); setErrors({}); setSuccess('');
+    guard.current = true; setSaving(true); setError(''); setErrors({});
     const account = editor.kind === 'create' ? null : editor.account;
     let url = data.urls.userRecords;
     let payload: Record<string, unknown>;
@@ -101,7 +101,8 @@ export default function Users({ data }: { data: AppData }) {
       setPassword(''); setConfirmation('');
       if (response.redirect) { window.location.assign(response.redirect); return; }
       if (response.reload) { window.location.reload(); return; }
-      setSuccess(response.message); setEditor(null);
+      setEditor(null);
+      void showSuccess('Success', response.message);
       if (editor.kind === 'create') { setPage(1); setRoleFilter('all'); setStatusFilter('all'); setSearch(''); setQuery(''); }
       else if (result?.users.data.length === 1 && page > 1) setPage(value => value - 1);
       setRevision(value => value + 1);
@@ -114,7 +115,6 @@ export default function Users({ data }: { data: AppData }) {
   function metricFilter(value: string) { setStatusFilter(value === 'admins' ? 'active' : value); setRoleFilter(value === 'admins' ? 'admin' : 'all'); setSearch(''); setQuery(''); setPage(1); }
   return <section className="users-page">
     <div className="dashboard-heading"><div><p className="dashboard-kicker">ADMINISTRATION</p><h1>Users & access</h1><p>Manage who can sign in and what each team member can do.</p></div><Button onClick={() => open({ kind: 'create' })}><Plus size={17} />Add user</Button></div>
-    {success && <div className="pos-success" role="status"><CheckCircle2 size={18} />{success}<button onClick={() => setSuccess('')}>Dismiss</button></div>}
     <div className="user-summary-grid">{[
       { label: 'Total accounts', value: result?.summary.total, filter: 'all', icon: UsersRound },
       { label: 'Active accounts', value: result?.summary.active, filter: 'active', icon: UserCheck },

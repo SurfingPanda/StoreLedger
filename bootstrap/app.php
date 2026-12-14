@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(prepend: [\App\Http\Middleware\CaptureSecurityActivity::class]);
         $middleware->redirectUsersTo(fn (Request $request) => route(
-            $request->user()?->role === \App\Models\User::MARKETING_ROLE ? 'marketing.memos' : 'dashboard'
+            $request->user()?->role === \App\Models\User::MARKETING_ROLE ? 'marketing.memo.create' : 'dashboard'
         ));
         $middleware->alias([
             'active' => \App\Http\Middleware\EnsureActiveAccount::class,

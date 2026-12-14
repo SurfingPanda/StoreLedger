@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowRight, Barcode, Building2, ChevronRight, Droplets, FileText, LayoutDashboard, Menu, Monitor, PanelLeftClose, PanelLeftOpen, Settings, UsersRound, Wifi, ShieldCheck, X, Zap } from 'lucide-react';
+import { Activity, ArrowRight, Building2, ChevronRight, Droplets, FileText, LayoutDashboard, Menu, Monitor, PanelLeftClose, PanelLeftOpen, Settings, UsersRound, Wifi, ShieldCheck, X, Zap } from 'lucide-react';
 import SettingsPage from '@/pages/settings';
 import SecurityAudit from '@/pages/security-audit';
 import AutomationHealth from '@/pages/automation-health';
@@ -9,8 +9,8 @@ import PosRenewals from '@/pages/pos-renewals';
 import PosVoucher from '@/pages/pos-voucher';
 import Dashboard from '@/pages/dashboard';
 import WorkspaceMenus from '@/components/workspace-menus';
-import MarketingMemoContent from '@/components/marketing-memo-content';
-import MarketingBarcodes from '@/pages/marketing-barcodes';
+import MarketingMemoEditor from '@/pages/marketing-memo-editor';
+import { memoUrl } from '@/pages/marketing-memo-registry';
 import { confirmAction, showError } from '@/lib/alerts';
 import { Brand } from '@/components/brand';
 import { post, type AppData } from '@/lib/auth';
@@ -49,8 +49,6 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
   const [sidebar, setSidebar] = useState(false);
   const name = data.user?.name.split(' ')[0] || 'User';
   const marketing = data.user?.role === 'marketing';
-  const memoPage = data.page === 'marketing-memos';
-  const barcodePage = data.page === 'marketing-barcodes';
   const roleLabel = ({ admin: 'Admin', accounting: 'Accounting', finance: 'Finance', it: 'IT', rso: 'RSO', marketing: 'Marketing' } as Record<string, string>)[data.user?.role ?? ''] ?? 'Team';
   function navigate(module: Module) { const urls: Record<Module, string> = { 'All modules': data.urls.dashboard, Rental: data.urls.rental, Electricity: data.urls.electricity, Water: data.urls.water, 'UTAK POS': data.urls.pos }; window.location.assign(urls[module]); }
   async function logout() {
@@ -69,20 +67,11 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
   return <div className={`admin-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     {sidebar && <button className="sidebar-shade" aria-label="Close navigation" onClick={() => setSidebar(false)} />}
     <aside ref={sidebarElement} className={`admin-sidebar ${sidebar ? 'sidebar-open' : ''}`} aria-label="Main navigation">
-      <div className="sidebar-brand"><Brand logo={data.assets.logo} title={marketing ? 'Marketing' : undefined} subtitle={marketing ? 'Memos' : undefined} /><button className="mobile-close" onClick={() => setSidebar(false)} aria-label="Close navigation"><X size={19} /></button></div>
+      <div className="sidebar-brand"><Brand logo={data.assets.logo} title={marketing ? 'Marketing' : undefined} subtitle={marketing ? 'Memo Studio' : undefined} /><button className="mobile-close" onClick={() => setSidebar(false)} aria-label="Close navigation"><X size={19} /></button></div>
       <div className="workspace-label"><span className="workspace-initial">BW</span><div>{marketing ? 'Marketing workspace' : 'Operations workspace'}<small>{roleLabel}</small></div><ShieldCheck size={15} /></div>
       <nav className="sidebar-nav">
+        {marketing ? <><p className="nav-caption">WORKSPACE</p><a href={data.urls.marketingCreate} title="Create Memo" aria-label="Create Memo" className={`nav-item ${(data.page === 'marketing-document-create' && !data.memoRegistry) ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-document-create' && !data.memoRegistry ? 'page' : undefined}><FileText size={18} /><span className="nav-label">Create Memo</span></a><a href={memoUrl(data, { registry: '1' })} className={`nav-item ${data.memoRegistry ? 'nav-active' : ''}`} aria-current={data.memoRegistry ? 'page' : undefined}><FileText size={18}/><span className="nav-label">Memo Registry</span></a></> : <>
         <p className="nav-caption">WORKSPACE</p>
-        {marketing ? (<>
-          <a href={data.urls.marketingMemos} title="Memo Registry" aria-label="Memo Registry" className={`nav-item ${memoPage ? 'nav-active' : ''}`}
-            aria-current={memoPage && window.location.pathname === new URL(data.urls.marketingMemos).pathname ? 'page' : undefined}>
-            <FileText size={18} /><span className="nav-label">Memo Registry</span>
-          </a>
-          <a href={data.urls.marketingBarcodes} title="Barcode Generator" aria-label="Barcode Generator"
-            className={`nav-item ${barcodePage ? 'nav-active' : ''}`} aria-current={barcodePage ? 'page' : undefined}>
-            <Barcode size={18} /><span className="nav-label">Barcode Generator</span>
-          </a>
-        </>) : <>
         <button className={`nav-item ${active === 'All modules' && data.page === 'dashboard' ? 'nav-active' : ''}`} aria-current={active === 'All modules' && data.page === 'dashboard' ? 'page' : undefined} title="Dashboard" aria-label="Dashboard" onClick={() => navigate('All modules')}><LayoutDashboard size={18} /><span className="nav-label">Dashboard</span></button>
         <a href={data.urls.directory} title="Stores & suppliers" aria-label="Stores & suppliers" className={`nav-item ${data.page === 'directory' ? 'nav-active' : ''}`} aria-current={data.page === 'directory' ? 'page' : undefined}><Building2 size={18} /><span className="nav-label">Stores & suppliers</span></a>
         <p className="nav-caption modules-caption">MONITORING</p>
@@ -96,10 +85,10 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
     </aside>
 
     <div className="admin-body">
-      <header className="admin-topbar"><div className="breadcrumb"><button className="desktop-sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? 'Expand sidebar' : 'Minimize sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Minimize sidebar'}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button><button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><span>Workspace</span><ChevronRight size={13} /><strong>{barcodePage ? 'Barcode Generator' : memoPage ? 'Marketing memos' : data.page === 'security-audit' ? 'Security audit log' : data.page === 'automation-health' ? 'Automation health' : data.page === 'directory' ? 'Stores & suppliers' : data.page === 'users' ? 'Users & access' : data.page === 'settings' ? (marketing ? 'My account' : 'Settings') : (data.page === 'internet-soa' || data.page === 'internet-voucher') ? 'Internet SOA Monitoring' : active === 'All modules' ? 'Dashboard' : active}</strong></div><div className="topbar-actions"><span className="admin-access"><ShieldCheck size={14} />{roleLabel} access</span><span className="topbar-separator" /><WorkspaceMenus data={data} roleLabel={roleLabel} busy={busy} logout={logout} /></div></header>
+      <header className="admin-topbar"><div className="breadcrumb"><button className="desktop-sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? 'Expand sidebar' : 'Minimize sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Minimize sidebar'}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button><button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><span>Workspace</span><ChevronRight size={13} /><strong>{marketing ? data.page === 'marketing-document-create' ? 'Create memo' : 'Marketing workspace' : data.page === 'security-audit' ? 'Security audit log' : data.page === 'automation-health' ? 'Automation health' : data.page === 'directory' ? 'Stores & suppliers' : data.page === 'users' ? 'Users & access' : data.page === 'settings' ? 'Settings' : (data.page === 'internet-soa' || data.page === 'internet-voucher') ? 'Internet SOA Monitoring' : active === 'All modules' ? 'Dashboard' : active}</strong></div><div className="topbar-actions"><span className="admin-access"><ShieldCheck size={14} />{roleLabel} access</span><span className="topbar-separator" /><WorkspaceMenus data={data} roleLabel={roleLabel} busy={busy} logout={logout} /></div></header>
       <div className="workspace-scroll-region" id="workspace-scroll-region" tabIndex={-1} aria-label="Workspace content">
       <main className="admin-content">
-        {barcodePage ? <MarketingBarcodes data={data} /> : memoPage ? <MarketingMemoContent /> : data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />}
+        {marketing ? data.page === 'marketing-document-create' ? <MarketingMemoEditor data={data} /> : null : (data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />)}
         {error && <div className="form-alert" role="alert">{error}</div>}
         {!marketing && <footer className="dashboard-footer"><span>BW Superbakeshop · Rental & renewal management</span><span>One workspace. Every detail accounted for.</span></footer>}
       </main>
