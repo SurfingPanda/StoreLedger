@@ -9,6 +9,8 @@ import PosRenewals from '@/pages/pos-renewals';
 import PosVoucher from '@/pages/pos-voucher';
 import Dashboard from '@/pages/dashboard';
 import WorkspaceMenus from '@/components/workspace-menus';
+import MarketingMemoContent from '@/components/marketing-memo-content';
+import MarketingBarcodes from '@/pages/marketing-barcodes';
 import MarketingCalendar from '@/pages/marketing-calendar';
 import MarketingDashboard from '@/pages/marketing-dashboard';
 import MarketingMemoEditor from '@/pages/marketing-memo-editor';
@@ -53,6 +55,12 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
   const [sidebar, setSidebar] = useState(false);
   const name = data.user?.name.split(' ')[0] || 'User';
   const marketing = data.user?.role === 'marketing';
+  const marketingTitle = data.memoRegistry ? 'Memo Registry' : ({
+    'marketing-document-create': 'Create memo',
+    'marketing-calendar': 'Activity Calendar',
+    'marketing-memos': 'Memo Registry',
+    'marketing-barcodes': 'Barcode Generator',
+  } as Record<string, string>)[data.page] ?? 'Dashboard';
   const roleLabel = ({ admin: 'Admin', accounting: 'Accounting', finance: 'Finance', it: 'IT', rso: 'RSO', marketing: 'Marketing' } as Record<string, string>)[data.user?.role ?? ''] ?? 'Team';
   function navigate(module: Module) { const urls: Record<Module, string> = { 'All modules': data.urls.dashboard, Rental: data.urls.rental, Electricity: data.urls.electricity, Water: data.urls.water, 'UTAK POS': data.urls.pos }; window.location.assign(urls[module]); }
   async function logout() {
@@ -93,7 +101,7 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
     </aside>
 
     <div className="admin-body">
-      <header className="admin-topbar"><div className="breadcrumb"><button className="desktop-sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? 'Expand sidebar' : 'Minimize sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Minimize sidebar'}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button><button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><span>Workspace</span><ChevronRight size={13} /><strong>{marketing ? data.page === 'marketing-document-create' ? (data.memoRegistry ? 'Memo Registry' : 'Create memo') : data.page === 'marketing-calendar' ? 'Activity Calendar' : 'Dashboard' : data.page === 'security-audit' ? 'Security audit log' : data.page === 'automation-health' ? 'Automation health' : data.page === 'directory' ? 'Stores & suppliers' : data.page === 'users' ? 'Users & access' : data.page === 'settings' ? 'Settings' : (data.page === 'internet-soa' || data.page === 'internet-voucher') ? 'Internet SOA Monitoring' : active === 'All modules' ? 'Dashboard' : active}</strong></div>
+      <header className="admin-topbar"><div className="breadcrumb"><button className="desktop-sidebar-toggle" onClick={toggleSidebar} aria-label={collapsed ? 'Expand sidebar' : 'Minimize sidebar'} aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : 'Minimize sidebar'}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button><button className="mobile-menu" aria-label="Open navigation" onClick={() => setSidebar(true)}><Menu size={21} /></button><span>Workspace</span><ChevronRight size={13} /><strong>{marketing ? marketingTitle : data.page === 'security-audit' ? 'Security audit log' : data.page === 'automation-health' ? 'Automation health' : data.page === 'directory' ? 'Stores & suppliers' : data.page === 'users' ? 'Users & access' : data.page === 'settings' ? 'Settings' : (data.page === 'internet-soa' || data.page === 'internet-voucher') ? 'Internet SOA Monitoring' : active === 'All modules' ? 'Dashboard' : active}</strong></div>
         {marketing && data.page === 'marketing-calendar' && <label className="marketing-calendar-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" aria-label="Search calendar activities" placeholder="Search activities…" maxLength={120}
@@ -102,7 +110,11 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
         <div className="topbar-actions"><span className="admin-access"><ShieldCheck size={14} />{roleLabel} access</span><span className="topbar-separator" /><WorkspaceMenus data={data} roleLabel={roleLabel} busy={busy} logout={logout} /></div></header>
       <div className="workspace-scroll-region" id="workspace-scroll-region" tabIndex={-1} aria-label="Workspace content">
       <main className="admin-content">
-        {marketing ? (data.page === 'marketing-workspace' ? <MarketingDashboard data={data} /> : data.page === 'marketing-calendar' ? <MarketingCalendar data={data} search={calendarSearch} /> : data.page === 'marketing-document-create' ? <MarketingMemoEditor data={data} /> : null) : (data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />)}
+        {marketing ? (data.page === 'marketing-workspace' ? <MarketingDashboard data={data} /> : data.page === 'marketing-calendar' ? <MarketingCalendar data={data} search={calendarSearch} /> : data.page === 'marketing-document-create' ? <MarketingMemoEditor data={data} />
+          : data.page === 'marketing-memos' ? <MarketingMemoContent />
+          : data.page === 'marketing-barcodes' && data.barcodePrefixes && data.barcodeCategories
+            ? <MarketingBarcodes data={{ urls: data.urls, barcodePrefixes: data.barcodePrefixes, barcodeCategories: data.barcodeCategories }} />
+            : null) : (data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />)}
         {error && <div className="form-alert" role="alert">{error}</div>}
         {!marketing && <footer className="dashboard-footer"><span>BW Superbakeshop · Rental & renewal management</span><span>One workspace. Every detail accounted for.</span></footer>}
       </main>
