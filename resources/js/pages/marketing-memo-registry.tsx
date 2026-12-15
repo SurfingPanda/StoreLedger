@@ -1,5 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { ChevronLeft, ChevronRight, Copy, FilePlus2, FileText, Laptop, Pencil, Search } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { post, type AppData } from '@/lib/auth';
+import '../../css/marketing-memo-registry.css';
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 export function memoUrl(data: AppData, query: Record<string, string>) {
   const url = new URL(data.urls.marketingCreate, window.location.href);
@@ -28,13 +33,16 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const renameTrigger = useRef<HTMLButtonElement>(null);
+  const searchQuery = data.memoSearch ?? '';
+  const count = registry.total.toLocaleString();
 
   async function change(id: number, action: 'rename' | 'duplicate') {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const result = await post<{ document_id: number }>(`${data.urls.marketingSave}/${id}/${action}`, action === 'rename' ? { title } : {});
+      const result = await post<{ document_id: number }>(`${data.urls.marketingSave}/${id}/${action}`, action === 'rename' ? { title: title.trim() } : {});
       if (action === 'duplicate') window.location.assign(memoUrl(data, { memo: String(result.document_id) }));
       else window.location.reload();
     } catch (failure) {
@@ -46,40 +54,90 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = String(new FormData(event.currentTarget).get('q') ?? '').trim();
-    window.location.assign(memoUrl(data, { registry: '1', q: value }));
+    window.location.assign(memoUrl(data, value ? { registry: '1', q: value } : { registry: '1' }));
   }
 
-  return <section className="memo-registry">
-    <header><h1>Memo Registry</h1><a className="memo-save-button" href={data.urls.marketingCreate}>New memo</a></header>
-    <form onSubmit={search} role="search">
-      <input name="q" aria-label="Search memo titles" placeholder="Search memo titles" defaultValue={data.memoSearch} maxLength={120} />
-      <button type="submit" className="memo-appbar-button">Search</button>
-      {data.memoSearch && <a href={memoUrl(data, { registry: '1' })}>Clear</a>}
-    </form>
-    {error && <p role="alert">{error}</p>}
-    {drafts.length > 0 && <section className="memo-local-drafts" aria-label="Drafts on this device">
-      <h2>Drafts on this device</h2>
-      <ul>{drafts.map(draft => <li key={draft.id}><a href={memoUrl(data, /^\d+$/.test(draft.id)
-        ? { memo: draft.id } : { fresh: '1', draft: draft.id })}>{draft.title}</a></li>)}</ul>
-    </section>}
-    {registry.data.length === 0 && <p>{data.memoSearch ? 'No memos match your search.' : 'Your saved memos will appear here.'}</p>}
-    <ul>{registry.data.map(memo => <li key={memo.id}>
-      {renaming === memo.id ? <form onSubmit={event => { event.preventDefault(); void change(memo.id, 'rename'); }}>
-        <input aria-label="New memo title" autoFocus value={title} onChange={event => setTitle(event.target.value)} required maxLength={255} />
-        <button className="memo-save-button" disabled={busy}>Save name</button>
-        <button className="memo-appbar-button" type="button" disabled={busy} onClick={() => setRenaming(null)}>Cancel</button>
-      </form> : <>
-        <div><a href={memoUrl(data, { memo: String(memo.id) })}>{memo.title}</a>
-          <small>Updated {new Date(memo.updated_at).toLocaleString()}</small></div>
-        <div className="memo-registry-actions">
-          <button className="memo-appbar-button" type="button" disabled={busy} onClick={() => { setRenaming(memo.id); setTitle(memo.title); }}>Rename</button>
-          <button className="memo-appbar-button" type="button" disabled={busy} onClick={() => void change(memo.id, 'duplicate')}>Duplicate</button>
-        </div>
-      </>}
-    </li>)}</ul>
-    <nav aria-label="Memo pages">
-      {registry.prev_page_url && <a href={registry.prev_page_url}>Previous</a>}
-      {registry.next_page_url && <a href={registry.next_page_url}>Next</a>}
-    </nav>
+  return <section className="memo-registry" aria-labelledby="memo-registry-heading">
+    <header className="memo-registry-heading">
+      <h1 id="memo-registry-heading">Memo Registry</h1>
+      <a className="memo-registry-primary" href={data.urls.marketingCreate}><FilePlus2 size={17} aria-hidden="true" /> New memo</a>
+    </header>
+
+    <div className={`memo-registry-layout ${drafts.length ? 'memo-registry-with-drafts' : ''}`}>
+      <section className="memo-registry-panel" aria-labelledby="memo-registry-saved">
+        <header className="memo-registry-toolbar">
+          <div>
+            <h2 id="memo-registry-saved">Saved memos</h2>
+            <p>{count} {registry.total === 1 ? 'memo' : 'memos'}{searchQuery && ` matching “${searchQuery}”`}</p>
+          </div>
+          <form className="memo-registry-search" onSubmit={search} role="search" aria-label="Saved memos">
+            <div><Search size={17} aria-hidden="true" /><input name="q" aria-label="Search memo titles" placeholder="Search memo titles" defaultValue={searchQuery} maxLength={120} /></div>
+            <button type="submit" className="memo-registry-button">Search</button>
+            {searchQuery && <a className="memo-registry-button" href={memoUrl(data, { registry: '1' })}>Clear</a>}
+          </form>
+        </header>
+        {error && renaming === null && <p className="memo-registry-error" role="alert">{error}</p>}
+        {registry.data.length ? <table className="memo-registry-table" aria-labelledby="memo-registry-saved">
+          <thead><tr><th scope="col">Memo title</th><th className="memo-registry-updated" scope="col">Last updated</th><th scope="col">Actions</th></tr></thead>
+          <tbody>{registry.data.map(memo => {
+            const updated = dateFormat.format(new Date(memo.updated_at));
+            return <tr key={memo.id}>
+              <td>
+                <a className="memo-registry-title" href={memoUrl(data, { memo: String(memo.id) })}>
+                  <span className="memo-registry-icon"><FileText size={17} aria-hidden="true" /></span>
+                  <span>{memo.title}<time className="memo-registry-compact-date" dateTime={memo.updated_at}>{updated}</time></span>
+                </a>
+              </td>
+              <td className="memo-registry-updated"><time dateTime={memo.updated_at}>{updated}</time></td>
+              <td><div className="memo-registry-actions">
+                <button className="memo-registry-button" type="button" disabled={busy} aria-label={`Rename ${memo.title}`} title="Rename"
+                  onClick={event => { renameTrigger.current = event.currentTarget; setError(''); setRenaming(memo.id); setTitle(memo.title); }}>
+                  <Pencil size={15} aria-hidden="true" /><span>Rename</span>
+                </button>
+                <button className="memo-registry-button" type="button" disabled={busy} aria-label={`Duplicate ${memo.title}`} title="Duplicate" onClick={() => void change(memo.id, 'duplicate')}>
+                  <Copy size={15} aria-hidden="true" /><span>Duplicate</span>
+                </button>
+              </div></td>
+            </tr>;
+          })}</tbody>
+        </table> : <div className="memo-registry-empty">
+          <span className="memo-registry-icon">{searchQuery ? <Search size={19} aria-hidden="true" /> : <FileText size={19} aria-hidden="true" />}</span>
+          <div><h3>{searchQuery ? 'No matching memos' : 'No saved memos yet'}</h3>
+            <p>{searchQuery ? 'Try another title or clear the search.' : 'Memos appear here once you save them.'}</p></div>
+        </div>}
+        {(registry.prev_page_url || registry.next_page_url) && <footer className="memo-registry-pagination">
+          <p>{registry.from !== null ? `${registry.from}–${registry.to} of ${count}` : `${count} memos`}</p>
+          <nav aria-label="Memo pages">
+            {registry.prev_page_url && <a className="memo-registry-button" href={registry.prev_page_url}><ChevronLeft size={16} aria-hidden="true" /> Previous</a>}
+            {registry.next_page_url && <a className="memo-registry-button" href={registry.next_page_url}>Next <ChevronRight size={16} aria-hidden="true" /></a>}
+          </nav>
+        </footer>}
+      </section>
+      {drafts.length > 0 && <section className="memo-registry-panel memo-registry-drafts" aria-labelledby="memo-registry-drafts">
+        <header><Laptop size={18} aria-hidden="true" /><h2 id="memo-registry-drafts">Drafts on this device</h2></header>
+        <ul>{drafts.map(draft => <li key={draft.id}>
+          <a href={memoUrl(data, /^\d+$/.test(draft.id) ? { memo: draft.id } : { fresh: '1', draft: draft.id })}>
+            <span>{draft.title}</span><ChevronRight size={16} aria-hidden="true" />
+          </a>
+        </li>)}</ul>
+      </section>}
+    </div>
+
+    <Dialog open={renaming !== null} onOpenChange={open => { if (!open && !busy) { setRenaming(null); setError(''); } }}>
+      <DialogContent className="memo-registry-dialog" aria-describedby={undefined}
+        onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
+        onInteractOutside={event => { if (busy) event.preventDefault(); }}
+        onCloseAutoFocus={event => { event.preventDefault(); renameTrigger.current?.focus(); }}>
+        <DialogTitle>Rename memo</DialogTitle>
+        <form onSubmit={event => { event.preventDefault(); if (renaming !== null && title.trim()) void change(renaming, 'rename'); }}>
+          <label>Memo title<input autoFocus value={title} onChange={event => setTitle(event.target.value)} required maxLength={255} /></label>
+          {error && <p className="memo-registry-error" role="alert">{error}</p>}
+          <div className="memo-registry-actions">
+            <button className="memo-registry-button" type="button" disabled={busy} onClick={() => { setRenaming(null); setError(''); }}>Cancel</button>
+            <button className="memo-registry-primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Saving…' : 'Save name'}</button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   </section>;
 }

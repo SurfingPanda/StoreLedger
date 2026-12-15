@@ -104,12 +104,26 @@
 .marketing-calendar-time-fields legend { padding: 0 4px; font-weight: 650; }
 .marketing-calendar-time-fields :is(span, p) { color: #4e607e; font-size: .85em; font-weight: 400; }
 .marketing-calendar-time-fields p { margin: 7px 0 0; }
-.marketing-calendar-details { display: grid; gap: 12px; margin: 0; }
-.marketing-calendar-details dt { font-weight: 650; }
-.marketing-calendar-details dd { margin: 3px 0 0; color: #4e607e; overflow-wrap: anywhere; }
+.marketing-calendar-detail-dialog .marketing-calendar-panel-header { padding: 20px 24px; background: #f5f8ff; }
+.marketing-calendar-detail-dialog .marketing-calendar-panel-header h2 { font-size: clamp(1.25rem, 4vw, 1.55rem); line-height: 1.25; }
+.marketing-calendar-detail-type { display: inline-block; margin-bottom: 8px; padding: 3px 8px; border-radius: 5px; background: #e6eeff; color: #2148a5; font-size: .78rem; font-weight: 650; }
+.marketing-calendar-detail-dialog header .marketing-calendar-detail-date { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+.marketing-calendar-detail-date svg { flex: none; color: #3661b8; }
+.marketing-calendar-detail-body { padding: 20px 24px; }
+.marketing-calendar-details { display: grid; gap: 16px; margin: 0; }
+.marketing-calendar-details > div { position: relative; min-height: 34px; padding-inline-start: 44px; }
+.marketing-calendar-detail-icon { position: absolute; inset-block-start: 0; inset-inline-start: 0; box-sizing: content-box; padding: 7px; border-radius: 7px; background: #edf2ff; color: #2451bb; }
+.marketing-calendar-details dt { color: #4e607e; font-size: .8rem; font-weight: 650; }
+.marketing-calendar-details dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.marketing-calendar-details small { display: block; margin-top: 2px; color: #4e607e; font-weight: 400; }
+.marketing-calendar-detail-notes { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5ebf5; }
+.marketing-calendar-detail-notes h3 { margin: 0 0 5px; font-size: .9rem; font-weight: 700; }
+.marketing-calendar-detail-notes p { margin: 0; color: #4e607e; white-space: pre-wrap; overflow-wrap: anywhere; }
+.marketing-calendar-detail-footer { justify-content: flex-end; padding: 12px 24px; border-top: 1px solid #e5ebf5; }
+.marketing-calendar-detail-footer .marketing-calendar-detail-remove { margin-inline-end: auto; border-color: transparent; color: #9c2929; }
+.marketing-calendar-detail-footer .marketing-calendar-detail-remove:hover { background: #fff0ee; }
 .marketing-calendar-actions { flex-wrap: wrap; }
 .marketing-calendar-dialog-body p { margin: 0; overflow-wrap: anywhere; }
-.marketing-calendar-notes { white-space: pre-wrap; }
 .marketing-calendar-dialog-entries { border: 1px solid #dbe3f2; border-radius: 7px; }
 .marketing-calendar-dialog-entries li + li { border-top: 1px solid #e5ebf5; }
 .marketing-calendar-actions .marketing-calendar-danger { color: #a22323; border-color: #ecc9c9; }

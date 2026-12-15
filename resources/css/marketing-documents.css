@@ -163,16 +163,3 @@ body.memo-resizing-image,body.memo-resizing-image * { cursor:nwse-resize !import
 .memo-save-message { display:flex; align-items:center; gap:8px; margin:0; padding:6px 12px; background:#fffaeb; color:#683d0b; font-size:12px; }
 .memo-table-actions { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:6px; background:white; border:1px solid #dbe2ee; border-radius:8px; box-shadow:0 4px 16px #17233c25; }
 .memo-table-actions button { min-width:0; min-height:32px; padding:3px; font-size:10px; }
-.memo-registry { width:min(100%,960px); margin:0 auto; padding:clamp(12px,3vw,32px); border:1px solid #dbe2ee; border-radius:12px; background:white; }
-.memo-registry header,.memo-registry form,.memo-registry li,.memo-registry nav,.memo-registry-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
-.memo-registry header,.memo-registry li { justify-content:space-between; }
-.memo-registry h1 { margin:0; font-size:24px; }
-.memo-registry form { margin:8px 0; }
-.memo-registry input { min-width:0; min-height:36px; padding:4px 8px; border:1px solid #d1d9e6; border-radius:6px; }
-.memo-registry ul { list-style:none; padding:0; }
-.memo-registry li { padding:10px 0; border-bottom:1px solid #dbe2ee; }
-.memo-registry li > div:first-child { min-width:0; overflow-wrap:anywhere; }
-.memo-registry small { display:block; color:#65738a; }
-.memo-registry a:not(.memo-save-button) { color:#173e92; text-decoration:underline; }
-.memo-local-drafts { background:#f5f8fd; border-radius:8px; padding:8px 12px; margin:10px 0; }
-.memo-local-drafts h2 { margin:0; font-size:14px; }

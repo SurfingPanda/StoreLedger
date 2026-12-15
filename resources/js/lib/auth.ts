@@ -21,7 +21,14 @@ export type AppData = {
   barcodePrefixes?: Record<'bw' | 'asset', string>;
   barcodeCategories?: Record<string, string>;
   marketingStarterPassword?: string;
-  memoRegistry?: { data: SavedMemo[]; prev_page_url: string | null; next_page_url: string | null };
+  memoRegistry?: {
+    data: SavedMemo[];
+    from: number | null;
+    to: number | null;
+    total: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+  };
   memoSearch?: string;
   renewalId?: number;
   email: string;
