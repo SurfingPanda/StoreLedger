@@ -1,8 +1,27 @@
+type SavedMemo = { id: number; title: string; updated_at: string };
+
+export type MarketingActivity = {
+  id: number;
+  activity_date: string;
+  title: string;
+  notes: string | null;
+  activity_type: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  location: string | null;
+  editable: boolean;
+};
+
 export type AppData = {
   assets: { mascot: string; logo: string; memoLogo: string; directoryModalSheet: string; directoryDashboardSheet: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
-  page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
+  page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'marketing-calendar' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
   marketingDocument?: { id: number; title: string; content: string; revision: string; updated_at: string } | null;
-  memoRegistry?: { data: { id: number; title: string; updated_at: string }[]; prev_page_url: string | null; next_page_url: string | null };
+  marketingCalendar?: { month: string; today: string; activities: MarketingActivity[]; activityTypes: string[] };
+  marketingDashboard?: { savedCount: number; updatedThisMonth: number; recentMemos: SavedMemo[] };
+  barcodePrefixes?: Record<'bw' | 'asset', string>;
+  barcodeCategories?: Record<string, string>;
+  marketingStarterPassword?: string;
+  memoRegistry?: { data: SavedMemo[]; prev_page_url: string | null; next_page_url: string | null };
   memoSearch?: string;
   marketingStarterPassword?: string;
   renewalId?: number;
@@ -10,7 +29,7 @@ export type AppData = {
   loggedOut?: boolean;
   token: string;
   user: { name: string; email: string; role: string } | null;
-  urls: Record<'home' | 'login' | 'logout' | 'marketingCreate' | 'marketingSave' | 'marketingPdf' | 'forgotPassword' | 'sendResetLink' | 'resetPassword' | 'dashboard' | 'dashboardRecords' | 'dashboardActivity' | 'inbox' | 'pos' | 'posRecords' | 'internetSoa' | 'internetSoaRecords' | 'electricity' | 'electricityRecords' | 'rental' | 'rentalRecords' | 'water' | 'waterRecords' | 'settings' | 'notificationSettings' | 'users' | 'userRecords' | 'directory' | 'directoryRecords' | 'automationHealth' | 'automationHealthRecords' | 'securityAudit' | 'securityAuditRecords', string>;
+  urls: Record<'home' | 'login' | 'logout' | 'marketingDashboard' | 'marketingCalendar' | 'marketingActivities' | 'marketingBarcodes' | 'marketingCreate' | 'marketingSave' | 'marketingPdf' | 'forgotPassword' | 'sendResetLink' | 'resetPassword' | 'dashboard' | 'dashboardRecords' | 'dashboardActivity' | 'inbox' | 'pos' | 'posRecords' | 'internetSoa' | 'internetSoaRecords' | 'electricity' | 'electricityRecords' | 'rental' | 'rentalRecords' | 'water' | 'waterRecords' | 'settings' | 'notificationSettings' | 'users' | 'userRecords' | 'directory' | 'directoryRecords' | 'automationHealth' | 'automationHealthRecords' | 'securityAudit' | 'securityAuditRecords', string>;
 };
 
 export type DuplicateBill = { id: number; store_name: string; provider: string | null; billing_period: string; amount: string; status: string; detail_url: string };
