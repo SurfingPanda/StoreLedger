@@ -40,7 +40,7 @@ Requires PHP 8.2+, Composer, Node.js 20.19+, and MySQL. Enable PHP's PDO MySQL e
 - Encrypted database sessions and optional persistent sign-in.
 - Validation, password visibility, caps-lock feedback, pending states, and useful request errors.
 - Rate limits on sign-in and password recovery.
-- Password reset links with generic email responses, token expiry, one-time use, and confirmed passwords of at least 12 characters.
+- Password reset links with generic email responses, token expiry, one-time use, and confirmed passwords of at least 8 characters.
 - Authenticated workspace and session-invalidating logout.
 - Accessible labels, keyboard focus, Radix dialog/checkbox behavior, and responsive layouts.
 
@@ -166,7 +166,7 @@ Manual commands: `php artisan billing:generate-recurring` and `php artisan notif
 
 ## Account management
 
-Admins can open **Users & access** from the sidebar or account menu to create accounts, edit names/emails/roles, reset passwords, and disable or enable accounts. The page supports name/email search, role/status filters, summary counts, and pagination. New or reset passwords require at least 12 characters; share those credentials securely with the user. Existing passwords remain valid until changed.
+Admins can open **Users & access** from the sidebar or account menu to create accounts, edit names/emails/roles, reset passwords, and disable or enable accounts. The page supports name/email search, role/status filters, summary counts, and pagination. New or reset passwords require at least 8 characters; share those credentials securely with the user. Existing passwords remain valid until changed.
 
 Disabling an account retains its identity and history, blocks login and password recovery, revokes access, and excludes the account from registered-team reminder recipients. Explicit custom notification addresses remain controlled by notification settings. Sensitive account changes invalidate existing sessions, remembered logins, and outstanding password-reset tokens. Admins cannot disable their own account, change their own role, or remove the last active admin. Self email/password changes require signing in again. Last sign-in tracking begins with the next successful login after this update.
 
@@ -182,7 +182,7 @@ A shared database lock serializes creation, voucher, payment, and duplicate-reso
 
 ### Store and supplier directory
 
-Open **Stores & suppliers** in the sidebar. All signed-in teams can view the directory; admins can add/edit stores, suppliers and billing accounts or mark them inactive. Store IDs are unique business codes backed by permanent numeric database IDs. A store can have an active RSO user assigned; supplier contacts and per-module account numbers and billing cycles (1, 3, 6 or 12 months) are maintained separately. A used billing account cannot move between stores, suppliers or modules; create another account instead. Account-number changes apply to future bills and do not rewrite the numbers recorded on old bills.
+Open **Stores & suppliers** in the sidebar. All signed-in teams can view the directory. Admin and IT users can add stores, suppliers and billing accounts. Admins can edit entries or mark them inactive. Store IDs are unique business codes backed by permanent numeric database IDs. A store can have an active RSO user assigned; supplier contacts and per-module account numbers and billing cycles (1, 3, 6 or 12 months) are maintained separately. A used billing account cannot move between stores, suppliers or modules; create another account instead. Account-number changes apply to future bills and do not rewrite the numbers recorded on old bills.
 
 The migration links existing bills by normalized store name and supplier name, generates store codes, and imports known supplier accounts without guessing missing account numbers, cycles or RSO assignments. Review these entries and complete their setup. New bill forms select saved store accounts. Legacy API requests using names remain supported; ambiguous store names require an explicit saved account. Inactive stores, suppliers or accounts cannot be used on new bills and their recurring schedules wait without advancing.
 
@@ -260,7 +260,7 @@ Run php artisan migrate --force and rebuild frontend assets when deploying. The 
 
 ## Personal settings and notification permissions
 
-All active users can open Settings to update their name and change their password. Profile email is disabled for RSO, Accounting, Admin, and Finance, with changes rejected on the server. IT email changes require the current password. Password changes require the current password, a different confirmed password of at least 12 characters, and revoke other sessions, remembered sign-ins, and outstanding reset links while keeping the current session signed in.
+All active users can open Settings to update their name and change their password. Profile email is disabled for RSO, Accounting, Admin, and Finance, with changes rejected on the server. IT email changes require the current password. Password changes require the current password, a different confirmed password of at least 8 characters, and revoke other sessions, remembered sign-ins, and outstanding reset links while keeping the current session signed in.
 
 Notification-recipient settings are Admin-only, enforced on both read/write endpoints. Accounting, Finance, RSO, and IT see personal account settings. Admin has separate Notification recipients and My account tabs. Profile updates cannot change roles, account status, or another user's details.
 

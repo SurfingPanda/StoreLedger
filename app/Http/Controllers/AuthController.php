@@ -43,6 +43,7 @@ class AuthController extends Controller
             'email' => $page === 'reset-password' ? (string) $request->query('email', '') : '',
             'token' => $page === 'reset-password' ? (string) $request->route('token') : '',
             'user' => $request->user()?->only('name', 'email', 'role'),
+            'canCreateDirectoryEntries' => $page === 'directory' && $request->user()?->canCreateDirectoryEntries(),
             'urls' => [
                 'home' => route('home'),
                 'login' => route('login'),
@@ -151,7 +152,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:254'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12), 'max:128'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8), 'max:128'],
         ]);
         $data['email'] = Str::lower(trim($data['email']));
         $data['is_active'] = true;

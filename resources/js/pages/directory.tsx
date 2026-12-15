@@ -22,6 +22,7 @@ type Kind = 'stores' | 'suppliers' | 'accounts';
 type Edit = { id?: number; ownership_type?: OwnershipType | null; code?: string; name?: string; email?: string | null; phone?: string | null; store_id?: number; supplier_id?: number; module?: string; account_number?: string | null; amount?: string | null; billing_cycle_months?: number | null; is_active?: boolean };
 
 const directoryLabels = { stores: 'Store', suppliers: 'Supplier', accounts: 'Billing Account' };
+const directoryAddLabels = { stores: 'Add Store', suppliers: 'Add Supplier', accounts: 'Add Billing' };
 const directorySections = {
   stores: 'Store Directory',
   suppliers: 'Supplier Directory',
@@ -184,6 +185,7 @@ function DirectoryEditor({ kind, editing, entries, sheet, busy, error, save }: {
 
 export default function Directory({ data }: { data: AppData }) {
   const admin = data.user?.role === 'admin';
+  const canCreate = data.canCreateDirectoryEntries;
   const [entries, setEntries] = useState<DirectoryData | null>(null);
   const [kind, setKind] = useState<Kind>('accounts');
   const [search, setSearch] = useTablePreference('search', '');
@@ -263,10 +265,6 @@ export default function Directory({ data }: { data: AppData }) {
   return <div className="pos-page directory-page">
     <header className="directory-hero" style={{ '--directory-sheet': `url("${data.assets.directoryDashboardSheet}")` } as CSSProperties}>
       <DirectoryArt asset="dashboard-banner" />
-      <div className="directory-hero-art" aria-hidden="true">
-        <DirectoryArt asset="dashboard-store" />
-        <DirectoryArt asset="dashboard-bill" />
-      </div>
       <div className="directory-hero-heading">
         <span className="directory-hero-icon"><StoreIcon aria-hidden="true" /></span>
         <div>
@@ -275,7 +273,15 @@ export default function Directory({ data }: { data: AppData }) {
           <p className="directory-hero-description">One store ID, shared supplier accounts and billing cycles.</p>
         </div>
       </div>
-      {admin && <Button className="directory-add" disabled={loading || !!loadError} onClick={() => edit({})}><Plus aria-hidden="true" />Add {directoryLabels[kind]}</Button>}
+      <div className="directory-hero-actions">
+        <div className="directory-hero-art" aria-hidden="true">
+          <DirectoryArt asset="dashboard-store" />
+          <DirectoryArt asset="dashboard-bill" />
+        </div>
+        {canCreate && <Button type="button" className="directory-add" aria-haspopup="dialog" disabled={loading || !!loadError} onClick={() => edit({})}>
+          <Plus aria-hidden="true" />{directoryAddLabels[kind]}
+        </Button>}
+      </div>
     </header>
     {success && <div className="pos-success" role="status">{success}</div>}
     <div className="directory-summary" role="group" aria-label="Directory categories">
@@ -290,7 +296,7 @@ export default function Directory({ data }: { data: AppData }) {
           <span className="directory-dashboard-icon"><FileText aria-hidden="true" /></span>
           <div>
             <h2 id="directory-register-title">{directorySections[kind]}</h2>
-            <p>{admin ? 'Edit entries or mark them inactive. Bill history is retained.' : 'Contact an admin to add or update directory entries.'}</p>
+            <p>{admin ? 'Edit entries or mark them inactive. Bill history is retained.' : canCreate ? 'Contact an admin to edit existing entries.' : 'Contact an admin to add or update directory entries.'}</p>
           </div>
         </div>
         <span className="directory-record-count" aria-live="polite">{rows.length} {rows.length === 1 ? 'record' : 'records'}</span>
@@ -358,7 +364,7 @@ export default function Directory({ data }: { data: AppData }) {
         {loading ? <div className="register-empty"><LoaderCircle className="animate-spin" aria-hidden="true" />Loading directory...</div> : !shown.length && (
           <div className="register-empty">
             {hasFilters ? 'No entries match your filters.' : 'No entries found.'}
-            {hasFilters ? <Button variant="outline" size="sm" onClick={clearFilters}>Reset filters</Button> : admin && 'Add a store and supplier, then create a billing account.'}
+            {hasFilters ? <Button variant="outline" size="sm" onClick={clearFilters}>Reset filters</Button> : canCreate && 'Add a store and supplier, then create a billing account.'}
           </div>
         )}
       </div>
