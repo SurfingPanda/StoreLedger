@@ -36,7 +36,9 @@ class RecurringBilling
                     'store_name' => $record->store_name, 'anchor_date' => $record->{RequestModule::dateField($module)}, 'occurrence' => 1,
                 ]);
             } elseif ((int) $schedule->interval_months !== (int) $data['interval_months']) {
-                $lastDue = RequestModule::query($module)->where('recurring_schedule_id', $schedule->id)->max('recurring_due_date');
+                $occurrences = RequestModule::query($module)->where('recurring_schedule_id', $schedule->id);
+                if ($module === 'internet-soa') $occurrences->withTrashed();
+                $lastDue = $occurrences->max('recurring_due_date');
                 if ($lastDue) $schedule->anchor_date = $lastDue;
                 $schedule->occurrence = 1;
             }
@@ -53,21 +55,23 @@ class RecurringBilling
             DuplicateBills::lock();
             $schedule = RecurringSchedule::whereKey($id)->lockForUpdate()->firstOrFail();
             if (!$schedule->active) return 0;
-            $sourceRecord = RequestModule::query($schedule->module)->find($schedule->source_id);
-            if (($sourceRecord?->store && !$sourceRecord->store->is_active)
-                || ($sourceRecord?->supplier && !$sourceRecord->supplier->is_active)
-                || ($sourceRecord?->billingAccount && !$sourceRecord->billingAccount->is_active)) return 0;
+            $module = $schedule->module;
+            $sourceQuery = RequestModule::query($module);
+            if ($module === 'internet-soa') $sourceQuery->withTrashed();
+            $source = $sourceQuery->find($schedule->source_id);
+            if (($source?->store && !$source->store->is_active)
+                || ($source?->supplier && !$source->supplier->is_active)
+                || ($source?->billingAccount && !$source->billingAccount->is_active)) return 0;
             $created = 0;
             $window = CarbonImmutable::today('Asia/Manila')->addDays($schedule->lead_days);
-            $module = $schedule->module;
             for ($i = 0; $i < 12 && $schedule->next_due_date->toDateString() <= $window->toDateString(); $i++) {
                 $due = $schedule->next_due_date->toDateString();
-                $exists = RequestModule::query($module)->where('recurring_schedule_id', $schedule->id)->where('recurring_due_date', $due)->exists();
-                if (!$exists) {
+                $occurrence = RequestModule::query($module)->where('recurring_schedule_id', $schedule->id)->where('recurring_due_date', $due);
+                if ($module === 'internet-soa') $occurrence->withTrashed();
+                if (!$occurrence->exists()) {
                     $record = RequestModule::query($module)->getModel()->newInstance();
                     $record->store_name = $schedule->store_name;
                     $record->amount = $schedule->amount;
-                    $source = RequestModule::query($module)->find($schedule->source_id);
                     $record->provider = $source?->provider;
                     $record->store_id = $source?->store_id;
                     $record->supplier_id = $source?->supplier_id;

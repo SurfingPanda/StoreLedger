@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\NotificationSetting;
+use App\Models\InternetSoa;
 use App\Notifications\WorkflowUpdate;
 use App\Services\RequestModule;
 use Illuminate\Console\Command;
@@ -36,9 +37,12 @@ class DeliverWorkflowMail extends Command
                 $delivery = DB::table('workflow_mail_deliveries')->where('id', $id)->lockForUpdate()->first();
                 if (!$delivery || $delivery->sent_at || ($delivery->next_attempt_at && $delivery->next_attempt_at > now()->toDateTimeString())) return;
                 try {
-                    $record = RequestModule::query($delivery->module)->findOrFail($delivery->request_id);
+                    $requests = RequestModule::query($delivery->module);
+                    if ($delivery->module === 'internet-soa') $requests->withTrashed();
+                    $record = $requests->findOrFail($delivery->request_id);
                     // Recipient eligibility is evaluated for the bill's module.
-                    $allowed = NotificationSetting::recipients($delivery->event, $record)->contains(fn ($recipient) => strtolower($recipient['email']) === $delivery->email);
+                    $allowed = !($record instanceof InternetSoa && $record->trashed())
+                        && NotificationSetting::recipients($delivery->event, $record)->contains(fn ($recipient) => strtolower($recipient['email']) === $delivery->email);
                     if (!$allowed) {
                         AutomationMonitor::resolve('workflow:'.$id);
                         DB::table('workflow_mail_deliveries')->where('id', $id)->delete();

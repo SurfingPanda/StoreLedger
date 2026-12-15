@@ -13,7 +13,7 @@ export type MarketingActivity = {
 };
 
 export type AppData = {
-  assets: { mascot: string; logo: string; memoLogo: string; directoryModalSheet: string; directoryDashboardSheet: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
+  assets: { mascot: string; logo: string; memoLogo: string; directoryModalSheet: string; directoryDashboardSheet: string; directoryStorefront: string; usersAccessIllustration: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
   page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'marketing-calendar' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
   marketingDocument?: { id: number; title: string; content: string; revision: string; updated_at: string } | null;
   marketingCalendar?: { month: string; today: string; activities: MarketingActivity[]; activityTypes: string[] };

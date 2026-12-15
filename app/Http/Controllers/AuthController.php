@@ -34,6 +34,8 @@ class AuthController extends Controller
                 'memoLogo' => $page === 'marketing-document-create' ? 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('marketing-dr-logo.png'))) : '',
                 'directoryModalSheet' => asset('front_end_image/Billing Modal UI Asset Sheet.png'),
                 'directoryDashboardSheet' => asset('front_end_image/Stores & Suppliers UI Asset Sheet.png'),
+                'directoryStorefront' => asset('front_end_image/eljin_bw_storefront_logo.png'),
+                'usersAccessIllustration' => asset('front_end_image/users-access-shield.png'),
                 'rentalIllustration' => asset('front_end_image/Financial Rental SOA Illustration.png'),
                 'electricityIllustration' => asset('front_end_image/Smart Energy Checklist Banner.png'),
                 'waterIllustration' => asset('front_end_image/Water SOA Faucet and Meter Waves.png'),

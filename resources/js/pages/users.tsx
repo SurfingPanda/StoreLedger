@@ -3,12 +3,13 @@ import { useTablePreference } from '@/lib/table-preferences';
 import { useTableSort } from '@/components/table-sort';
 import { TablePagination } from '@/components/table-presentation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, UserCheck, UserRound, UsersRound, UserX } from 'lucide-react';
+import { Ban, CalendarDays, CheckCircle2, ChevronRight, Clock, Code2, Eye, EyeOff, KeyRound, Layers3, LoaderCircle, LockKeyhole, Mail, Pencil, Plus, RefreshCw, Search, ShieldCheck, UserCheck, UserRound, UserRoundPlus, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { post, RequestError, type AppData } from '@/lib/auth';
 import { showSuccess } from '@/lib/alerts';
+import '../../css/users-access.css';
 
 type Account = { id: number; name: string; email: string; role: string; is_active: boolean; created_at: string; last_login_at: string | null };
 type Results = { users: { data: Account[]; total: number; last_page: number; from: number | null; to: number | null }; summary: { total: number; active: number; disabled: number; admins: number }; current_user_id: number };
@@ -112,19 +113,134 @@ export default function Users({ data }: { data: AppData }) {
       requestAnimationFrame(() => form.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
     } finally { guard.current = false; setSaving(false); }
   }
-  function metricFilter(value: string) { setStatusFilter(value === 'admins' ? 'active' : value); setRoleFilter(value === 'admins' ? 'admin' : 'all'); setSearch(''); setQuery(''); setPage(1); }
+  function metricFilter(value: string) {
+    setStatusFilter(value === 'admins' ? 'active' : value);
+    setRoleFilter(value === 'admins' ? 'admin' : 'all');
+    setSearch('');
+    setQuery('');
+    setPage(1);
+  }
+
+  const metrics = [
+    { label: 'Total accounts', value: result?.summary.total, filter: 'all', icon: UsersRound },
+    { label: 'Active accounts', value: result?.summary.active, filter: 'active', icon: UserRoundPlus },
+    { label: 'Disabled accounts', value: result?.summary.disabled, filter: 'disabled', icon: Ban },
+    { label: 'Active admins', value: result?.summary.admins, filter: 'admins', icon: ShieldCheck },
+  ];
+
   return <section className="users-page">
-    <div className="dashboard-heading"><div><p className="dashboard-kicker">ADMINISTRATION</p><h1>Users & access</h1><p>Manage who can sign in and what each team member can do.</p></div><Button onClick={() => open({ kind: 'create' })}><Plus size={17} />Add user</Button></div>
-    <div className="user-summary-grid">{[
-      { label: 'Total accounts', value: result?.summary.total, filter: 'all', icon: UsersRound },
-      { label: 'Active accounts', value: result?.summary.active, filter: 'active', icon: UserCheck },
-      { label: 'Disabled accounts', value: result?.summary.disabled, filter: 'disabled', icon: UserX },
-      { label: 'Active admins', value: result?.summary.admins, filter: 'admins', icon: ShieldCheck },
-    ].map(({ label, value, filter, icon: Icon }) => <button key={filter} className="user-summary-card" onClick={() => metricFilter(filter)}><span>{label}<Icon size={18} /></span><strong>{loadError ? '—' : value ?? '—'}</strong></button>)}</div>
-    <section className="register-panel user-register"><div className="section-heading"><div><h2>Workspace accounts</h2><p>Disabled accounts stay in the system to preserve request and payment history.</p></div><Button variant="outline" size="sm" disabled={loading} onClick={() => setRevision(value => value + 1)} aria-label="Refresh users"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /></Button></div>
-      <div className="user-register-controls"><form className="user-search" onSubmit={event => { event.preventDefault(); setSearch(query.trim()); setPage(1); }}><label><Search size={16} /><input aria-label="Search users by name or email" placeholder="Search name or email..." value={query} maxLength={150} onChange={event => setQuery(event.target.value)} /></label><Button size="sm" variant="outline" type="submit">Search</Button><Button size="sm" variant="ghost" type="button" onClick={() => { setSearch(''); setQuery(''); setRoleFilter('all'); setStatusFilter('all'); setPage(1); }}>Reset filters</Button></form><label>Role<select value={roleFilter} onChange={event => { setRoleFilter(event.target.value); setPage(1); }}><option value="all">All roles</option>{Object.entries(roles).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}</select></label><label>Status<select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}><option value="all">All accounts</option><option value="active">Active</option><option value="disabled">Disabled</option></select></label></div>
-      {loadError ? <div className="pos-load-error" role="alert"><p>{loadError}</p><Button variant="outline" onClick={() => setRevision(value => value + 1)}>Try again</Button></div> : <div className="voucher-table-scroll" tabIndex={0} role="region" aria-label="Scrollable records" aria-busy={loading}><ResponsiveTable className="ledger-table voucher-table user-table"><thead><tr>{sorting.header('name', 'TEAM MEMBER')}{sorting.header('role', 'ROLE')}{sorting.header('is_active', 'STATUS')}{sorting.header('last_login_at', 'LAST SIGN-IN')}{sorting.header('created_at', 'DATE CREATED')}<th scope="col">ACTIONS</th></tr></thead><tbody>{!loading && result?.users.data.map(account => <tr key={account.id} className={!account.is_active ? 'user-disabled-row' : ''}><td><div className="user-identity"><span className="user-avatar">{account.name.slice(0, 2).toUpperCase()}</span><div><strong>{account.name}{account.id === result.current_user_id && <span className="user-self-tag">You</span>}</strong><small>{account.email}</small></div></div></td><td><span className={`user-role ${account.role === 'admin' ? 'user-role-admin' : ''}`}>{roles[account.role]?.label ?? account.role}</span></td><td><span className={`status-pill ${account.is_active ? 'status-paid' : 'status-review'}`}><i />{account.is_active ? 'Active' : 'Disabled'}</span></td><td>{date(account.last_login_at)}</td><td>{date(account.created_at)}</td><td><div className="user-actions"><button onClick={() => open({ kind: 'edit', account })} title="Edit details" aria-label={`Edit ${account.name}`}><Pencil size={15} /><span>Edit</span></button><button onClick={() => open({ kind: 'password', account })} title="Reset password" aria-label={`Reset password for ${account.name}`}><KeyRound size={15} /><span>Password</span></button><button disabled={account.id === result.current_user_id} onClick={() => open({ kind: 'status', account })} className={account.is_active ? 'user-disable-action' : 'user-enable-action'} title={account.id === result.current_user_id ? 'You cannot disable your own account' : account.is_active ? 'Disable account' : 'Enable account'} aria-label={`${account.is_active ? 'Disable' : 'Enable'} ${account.name}`}>{account.is_active ? <UserX size={15} /> : <UserCheck size={15} />}<span>{account.is_active ? 'Disable' : 'Enable'}</span></button></div></td></tr>)}</tbody></ResponsiveTable>
-      {loading ? <div className="register-empty" role="status"><LoaderCircle size={24} className="animate-spin" /><p>Loading accounts...</p></div> : !result?.users.data.length && <div className="register-empty"><UsersRound size={28} /><h3>No matching accounts</h3><p>Try another name, email, role, or status.</p><button onClick={() => { setSearch(''); setQuery(''); setRoleFilter('all'); setStatusFilter('all'); setPage(1); }}>Clear filters</button></div>}</div>}
+    <header className="users-hero">
+      <div className="users-hero-copy">
+        <p className="dashboard-kicker">Administration</p>
+        <h1>Users &amp; access</h1>
+        <p>Manage who can sign in and what each team member can do.</p>
+      </div>
+      <img className="users-hero-art" src={data.assets.usersAccessIllustration} alt="" />
+      <Button className="users-primary-action" onClick={() => open({ kind: 'create' })}><Plus size={18} aria-hidden="true" />Add user</Button>
+    </header>
+
+    <div className="user-summary-grid" role="group" aria-label="Account summary">
+      {metrics.map(({ label, value, filter, icon: Icon }) => <button
+        key={filter}
+        type="button"
+        className="user-summary-card"
+        data-filter={filter}
+        aria-pressed={!search && (filter === 'admins' ? roleFilter === 'admin' && statusFilter === 'active' : roleFilter === 'all' && statusFilter === filter)}
+        onClick={() => metricFilter(filter)}
+      >
+        <span className="user-summary-icon"><Icon aria-hidden="true" /></span>
+        <span className="user-summary-text">{label}<strong>{loadError ? '—' : value ?? '—'}</strong></span>
+        <ChevronRight className="user-summary-arrow" aria-hidden="true" />
+      </button>)}
+    </div>
+
+    <section className="register-panel user-register" aria-labelledby="users-register-title">
+      <div className="section-heading users-register-heading">
+        <div className="users-register-title">
+          <Layers3 className="users-register-icon" aria-hidden="true" />
+          <div>
+            <h2 id="users-register-title">Workspace accounts</h2>
+            <p>Disabled accounts stay in the system to preserve request and payment history.</p>
+          </div>
+        </div>
+        <Button variant="outline" size="icon" disabled={loading} onClick={() => setRevision(value => value + 1)} aria-label="Refresh users">
+          <RefreshCw size={18} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+        </Button>
+      </div>
+
+      <div className="user-register-controls">
+        <form className="user-search" onSubmit={event => { event.preventDefault(); setSearch(query.trim()); setPage(1); }}>
+          <label>
+            <Search size={17} aria-hidden="true" />
+            <input aria-label="Search users by name or email" placeholder="Search name or email..." value={query} maxLength={150} onChange={event => setQuery(event.target.value)} />
+          </label>
+          <Button size="sm" className="users-primary-action" type="submit"><Search size={16} aria-hidden="true" />Search</Button>
+          <Button size="sm" variant="outline" type="button" onClick={() => metricFilter('all')}><RefreshCw size={16} aria-hidden="true" />Reset filters</Button>
+        </form>
+        <div className="users-filters">
+          <label>Role<select value={roleFilter} onChange={event => { setRoleFilter(event.target.value); setPage(1); }}>
+            <option value="all">All roles</option>
+            {Object.entries(roles).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
+          </select></label>
+          <label>Status<select value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
+            <option value="all">All accounts</option>
+            <option value="active">Active</option>
+            <option value="disabled">Disabled</option>
+          </select></label>
+        </div>
+      </div>
+
+      {loadError ? <div className="pos-load-error" role="alert">
+        <p>{loadError}</p>
+        <Button variant="outline" onClick={() => setRevision(value => value + 1)}>Try again</Button>
+      </div> : <div className="voucher-table-scroll users-table-frame" tabIndex={0} role="region" aria-label="Scrollable workspace accounts" aria-busy={loading}>
+        <ResponsiveTable className="ledger-table voucher-table user-table" aria-label="Workspace accounts">
+          <thead><tr>
+            {sorting.header('name', 'Team member')}
+            {sorting.header('role', 'Role')}
+            {sorting.header('is_active', 'Status')}
+            {sorting.header('last_login_at', <><Clock size={15} aria-hidden="true" />Last sign-in</>)}
+            {sorting.header('created_at', <><CalendarDays size={15} aria-hidden="true" />Date created</>)}
+            <th scope="col">Actions</th>
+          </tr></thead>
+          <tbody>
+            {!loading && result?.users.data.map(account => {
+              const isSelf = account.id === result.current_user_id;
+              const RoleIcon = account.role === 'admin' ? ShieldCheck : account.role === 'it' ? Code2 : UserRound;
+              return <tr key={account.id} className={!account.is_active ? 'user-disabled-row' : ''}>
+                <td><div className="user-identity">
+                  <span className="user-avatar" aria-hidden="true">{account.name.slice(0, 2).toUpperCase()}</span>
+                  <div>
+                    <strong>{account.name}{isSelf && <span className="user-self-tag">You</span>}</strong>
+                    <small><Mail size={14} aria-hidden="true" />{account.email}</small>
+                  </div>
+                </div></td>
+                <td><span className="user-role" data-role={account.role}><RoleIcon size={15} aria-hidden="true" />{roles[account.role]?.label ?? account.role}</span></td>
+                <td><span className="user-state" data-active={account.is_active}><i aria-hidden="true" />{account.is_active ? 'Active' : 'Disabled'}</span></td>
+                <td><span className="user-date"><Clock size={14} aria-hidden="true" />{date(account.last_login_at)}</span></td>
+                <td><span className="user-date"><CalendarDays size={14} aria-hidden="true" />{date(account.created_at)}</span></td>
+                <td><div className="user-actions">
+                  <button type="button" onClick={() => open({ kind: 'edit', account })} aria-label={`Edit ${account.name}`}><Pencil size={15} aria-hidden="true" /><span>Edit</span></button>
+                  <button type="button" onClick={() => open({ kind: 'password', account })} aria-label={`Reset password for ${account.name}`}><LockKeyhole size={15} aria-hidden="true" /><span>Password</span></button>
+                  <button
+                    type="button"
+                    disabled={isSelf}
+                    onClick={() => open({ kind: 'status', account })}
+                    className={account.is_active ? 'user-disable-action' : 'user-enable-action'}
+                    title={isSelf ? 'You cannot disable your own account' : undefined}
+                    aria-label={`${account.is_active ? 'Disable' : 'Enable'} ${account.name}`}
+                  >
+                    {account.is_active ? <Ban size={15} aria-hidden="true" /> : <UserCheck size={15} aria-hidden="true" />}
+                    <span>{account.is_active ? 'Disable' : 'Enable'}</span>
+                  </button>
+                </div></td>
+              </tr>;
+            })}
+          </tbody>
+        </ResponsiveTable>
+        {loading ? <div className="register-empty" role="status"><LoaderCircle size={24} className="animate-spin" /><p>Loading accounts...</p></div> : !result?.users.data.length && <div className="register-empty"><UsersRound size={28} /><h3>No matching accounts</h3><p>Try another name, email, role, or status.</p><button type="button" onClick={() => metricFilter('all')}>Clear filters</button></div>}
+      </div>}
+
       <TablePagination page={page} lastPage={result?.users.last_page ?? 1} total={result?.users.total ?? 0} from={result?.users.from ?? 0} to={result?.users.to ?? 0} disabled={loading || !!loadError} onPage={setPage} perPage={perPage} onPerPage={setPerPage} status={loading ? 'Loading records...' : loadError ? 'Records unavailable' : undefined} />
     </section>
     <Dialog open={!!editor} onOpenChange={value => { if (!value) close(); }}><DialogContent showClose={false} className={`user-editor user-editor-${editor?.kind ?? 'create'}`}>

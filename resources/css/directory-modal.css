@@ -69,12 +69,23 @@
 
 .directory-modal-illustration .directory-art-boxes {
   position: absolute;
-  right: 68%;
+  right: 82%;
   height: 38%;
 }
 
+.directory-storefront {
+  display: block;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  flex: none;
+  /* Crop the surrounding banner artwork while keeping the storefront and both signs. */
+  clip-path: polygon(10.3% 65%, 12.4% 58%, 15.4% 52%, 15.4% 27%, 14.7% 26%, 14.7% 20%, 75.8% 5.5%, 91.9% 24%, 91.9% 31%, 91.4% 33%, 91.4% 68%, 94% 68%, 96% 72%, 98% 79%, 100% 85%, 100% 100%, 18.2% 100%, 18.2% 68.5%, 13% 70%, 10.3% 68%);
+}
+
+.directory-modal-illustration .directory-storefront { height: min(100%, 15vw); }
+
 /* Trace the silhouettes so the sheet's white background stays outside the header artwork. */
-.directory-art-storefront { clip-path: polygon(0% 47%, 3% 39%, 6% 35%, 5% 14%, 60% 0%, 64% 0%, 83% 21%, 83% 47%, 85% 52%, 86% 57%, 89% 62%, 92% 70%, 95% 78%, 98% 85%, 100% 96%, 96% 99%, 11% 99%, 7% 95%, 6% 54%, 1% 53%); }
 .directory-art-bill { clip-path: polygon(0% 94%, 3% 71%, 7% 60%, 9% 56%, 15% 57%, 9% 22%, 11% 17%, 30% 12%, 28% 6%, 31% 0%, 37% 0%, 41% 3%, 43% 10%, 56% 7%, 61% 9%, 64% 12%, 83% 65%, 95% 65%, 99% 69%, 100% 92%, 97% 95%, 56% 97%, 53% 100%, 35% 100%, 31% 97%, 7% 97%); }
 .directory-art-boxes { clip-path: polygon(1% 49%, 34% 40%, 34% 5%, 85% 1%, 85% 43%, 98% 51%, 98% 93%, 49% 100%, 1% 96%); }
 .directory-art-handshake { clip-path: polygon(1% 53%, 16% 5%, 20% 3%, 31% 16%, 30% 23%, 44% 15%, 64% 23%, 63% 18%, 78% 0%, 82% 3%, 99% 46%, 85% 62%, 80% 61%, 71% 81%, 56% 99%, 50% 99%, 22% 73%, 17% 62%, 11% 64%); }

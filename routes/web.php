@@ -125,8 +125,11 @@ Route::middleware(['auth', 'active', 'workspace:operations'])->group(function ()
     Route::get('/internet-soa', fn (Request $request, AuthController $auth) => $auth->page($request, 'internet-soa'))->name('internet-soa');
     Route::get('/internet-soa/records', [InternetSoaController::class, 'index'])->name('internet-soa.records');
     Route::post('/internet-soa/records', [InternetSoaController::class, 'store']);
+    Route::get('/internet-soa/records/availability', [InternetSoaController::class, 'availability']);
+    Route::post('/internet-soa/records/batch', [InternetSoaController::class, 'storeBatch']);
     Route::get('/internet-soa/records/{internetSoa}', fn (Request $request, AuthController $auth, \App\Models\InternetSoa $internetSoa) => $auth->page($request, 'internet-voucher'))->name('internet-soa.detail');
     Route::get('/internet-soa/records/{internetSoa}/details', [InternetSoaController::class, 'details'])->name('internet-soa.details');
+    Route::post('/internet-soa/records/{internetSoa}/delete', [InternetSoaController::class, 'destroy'])->middleware('throttle:5,1,internet-soa-delete');
     Route::post('/internet-soa/records/{internetSoa}/comments', [InternetSoaController::class, 'comment'])->name('internet-soa.comments');
     Route::get('/internet-soa/records/{internetSoa}/comments/{commentId}/attachment', [InternetSoaController::class, 'commentAttachment'])->whereNumber('commentId')->name('internet-soa.comment-attachment');
     Route::post('/internet-soa/records/{internetSoa}/duplicate-cancel', [InternetSoaController::class, 'cancelDuplicate']);

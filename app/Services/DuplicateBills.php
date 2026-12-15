@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -32,19 +33,23 @@ class DuplicateBills
         return $record->billing_period ?: substr((string) $record->{RequestModule::dateField(RequestModule::key($record))}, 0, 7);
     }
 
-    public static function matches(Model $record): array
+    public static function activeForPeriod(string $module, string $period): Builder
     {
-        if ($record->status === 'cancelled') return [];
-        $module = RequestModule::key($record);
         $date = RequestModule::dateField($module);
-        $period = self::period($record);
-        $query = RequestModule::query($module)->where('status', '!=', 'cancelled')
+        return RequestModule::query($module)->where('status', '!=', 'cancelled')
             ->where(function ($query) use ($period, $date) {
                 $query->where('billing_period', $period)->orWhere(function ($query) use ($period, $date) {
                     $query->whereNull('billing_period')->where($date, '>=', $period.'-01')
                         ->where($date, '<', \Carbon\CarbonImmutable::parse($period.'-01')->addMonth()->toDateString());
                 });
             });
+    }
+
+    public static function matches(Model $record): array
+    {
+        if ($record->status === 'cancelled') return [];
+        $module = RequestModule::key($record);
+        $query = self::activeForPeriod($module, self::period($record));
         if ($record->exists) $query->whereKeyNot($record->id);
         return $query->orderBy('id')->get()->filter(function ($other) use ($record) {
             $provider = self::normalized($record->provider);
@@ -68,7 +73,11 @@ class DuplicateBills
     {
         $matches = self::matches($record);
         if (!$matches) return;
-        $refs = implode(', ', array_map(fn ($match) => '#'.$match['id'].' ('.str_replace('_', ' ', $match['status']).')', $matches));
+        $internet = RequestModule::key($record) === 'internet-soa';
+        $refs = implode(', ', array_map(function (array $match) use ($internet) {
+            $status = $internet && $match['status'] === 'awaiting_soa' ? 'Awaiting PR' : str_replace('_', ' ', $match['status']);
+            return '#'.$match['id'].' ('.$status.')';
+        }, $matches));
         throw new HttpResponseException(response()->json(['message' => 'Possible duplicate bill detected.', 'duplicates' => $matches, 'errors' => ['duplicate_bill' => [
             'Possible duplicate bill for this store, provider and billing month: '.$refs.'. Review the matching records; correct the billing details or cancel the duplicate before proceeding.',
         ]]], 422));

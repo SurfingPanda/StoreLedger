@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'internet_soa_delete_passcode' => env('INTERNET_SOA_DELETE_PASSCODE', '8080'),
     'uploads' => [
         // No permissive production fallback: scanner failures reject the upload.
         'driver' => env('UPLOAD_SCAN_DRIVER', PHP_OS_FAMILY === 'Windows' ? 'defender' : 'clamd'),

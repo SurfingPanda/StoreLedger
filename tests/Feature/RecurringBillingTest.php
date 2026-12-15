@@ -6,7 +6,9 @@ use App\Models\BillingSoa;
 use App\Models\InternetSoa;
 use App\Models\PosRenewal;
 use App\Models\RecurringSchedule;
+use App\Models\StoreBillingAccount;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -83,5 +85,53 @@ class RecurringBillingTest extends TestCase
         $this->postJson(route('electricity.statement', $source), [])->assertNotFound();
         $this->assertDatabaseCount('recurring_schedules', 0);
         $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_internet_accounts_create_one_request_on_the_configured_day_each_month(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-02-10 09:00', 'Asia/Manila'));
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin);
+        $supplierId = $this->postJson('/directory/suppliers', ['name' => 'Test Internet', 'is_active' => true])->assertCreated()->json('record.id');
+        $accounts = [];
+        foreach ([11 => null, 13 => 20, 20 => 18, 30 => null] as $creationDay => $dueDay) {
+            $storeId = $this->postJson('/directory/stores', ['name' => 'BW Store '.$creationDay, 'ownership_type' => 'corporate_owned', 'is_active' => true])
+                ->assertCreated()->json('record.id');
+            $payload = [
+                'store_id' => $storeId, 'supplier_id' => $supplierId, 'module' => 'internet-soa', 'amount' => '1499.50',
+                'billing_cycle_months' => 1, 'is_active' => true, 'due_day' => $dueDay, 'automatic_creation_day' => $creationDay,
+            ];
+            if ($creationDay === 11) {
+                $this->actingAs(User::factory()->create(['role' => 'it']))->postJson('/directory/accounts', $payload)->assertForbidden();
+                $this->actingAs($admin)->postJson('/directory/accounts', array_replace($payload, ['automatic_creation_day' => 32]))
+                    ->assertUnprocessable()->assertJsonValidationErrors('automatic_creation_day');
+            }
+            $accountId = $this->postJson('/directory/accounts', $payload)->assertCreated()
+                ->assertJsonPath('record.next_automatic_creation', sprintf('2026-02-%02d', min($creationDay, 28)))->json('record.id');
+            $accounts[$creationDay] = ['store_id' => $storeId, 'billing_account_id' => $accountId];
+        }
+
+        $this->artisan('billing:generate-recurring')->assertSuccessful();
+        $this->assertDatabaseCount('internet_soas', 0);
+        $expectedDates = [11 => '2026-02-11', 13 => '2026-02-20', 20 => '2026-03-18', 30 => '2026-02-28'];
+        foreach ($expectedDates as $creationDay => $dueDate) {
+            $this->travelTo(CarbonImmutable::parse(sprintf('2026-02-%02d 09:00', min($creationDay, 28)), 'Asia/Manila'));
+            $this->artisan('billing:generate-recurring')->assertSuccessful();
+            $request = InternetSoa::where('billing_account_id', $accounts[$creationDay]['billing_account_id'])->sole();
+            $this->assertSame($dueDate, $request->due_date->toDateString());
+            $this->assertSame('2026-02', $request->billing_period);
+            $this->assertSame('awaiting_soa', $request->status);
+            $this->assertSame('1499.50', $request->amount);
+            $this->assertNull($request->attachment_path);
+        }
+        $this->artisan('billing:generate-recurring')->assertSuccessful();
+        $this->assertDatabaseCount('internet_soas', 4);
+        $this->assertSame('2026-03-30', StoreBillingAccount::findOrFail($accounts[30]['billing_account_id'])->next_automatic_creation->toDateString());
+
+        $this->postJson('/internet-soa/records/batch', ['billing_period' => '2026-03', 'purchase_request_number' => '00000011', 'entries' => [$accounts[11] + ['due_date' => '2026-03-11']]])->assertCreated();
+        $this->travelTo(CarbonImmutable::parse('2026-03-11 09:00', 'Asia/Manila'));
+        $this->artisan('billing:generate-recurring')->assertSuccessful();
+        $this->assertDatabaseCount('internet_soas', 5);
+        $this->assertSame('2026-04-11', StoreBillingAccount::findOrFail($accounts[11]['billing_account_id'])->next_automatic_creation->toDateString());
     }
 }

@@ -72,22 +72,15 @@
   z-index: -1;
   display: flex;
   height: 100%;
-  transform: scaleX(1.24);
-  transform-origin: right bottom;
   align-items: flex-end;
   flex-direction: row-reverse;
   filter: drop-shadow(0 3px 4px #10155765);
 }
 
-.directory-art-dashboard-store {
-  height: 100%;
-  clip-path: polygon(0% 42%, 6% 30%, 6% 16%, 66% 0%, 69% 1%, 88% 19%, 88% 58%, 92% 63%, 95% 71%, 98% 80%, 100% 91%, 98% 96%, 94% 99%, 6% 100%, 6% 50%, 2% 50%);
-}
-
 .directory-art-dashboard-bill {
   position: relative;
   height: 96%;
-  margin-right: -24px;
+  margin-right: -48px;
   clip-path: polygon(0% 94%, 2% 79%, 7% 62%, 10% 59%, 15% 59%, 4% 21%, 6% 16%, 13% 13%, 27% 10%, 27% 6%, 31% 1%, 37% 0%, 42% 2%, 45% 8%, 60% 8%, 64% 9%, 67% 13%, 83% 66%, 94% 66%, 98% 67%, 100% 72%, 100% 91%, 97% 94%, 57% 94%, 54% 98%, 50% 100%, 38% 100%, 32% 97%, 8% 97%);
 }
 
@@ -325,7 +318,7 @@
 
 @container (max-width: 1060px) {
   .directory-hero-actions { width: 176px; margin-left: 334px; }
-  .directory-hero-art { height: 85%; right: 222px; }
+  .directory-hero-art { height: 120px; right: 222px; }
 }
 
 @container (max-width: 930px) {

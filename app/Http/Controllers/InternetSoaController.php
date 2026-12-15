@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\InternetSoa;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 use App\Services\WorkflowNotifications;
@@ -19,9 +21,36 @@ use App\Services\TableSort;
 use App\Services\RequestRevisions;
 use App\Services\RequestComments;
 use App\Services\PrivateAttachments;
+use App\Services\SafeUploads;
+use App\Services\SecurityAudit;
 
 class InternetSoaController extends Controller
 {
+    private const PAST_BILLING_YEAR = 'Choose a billing month in the current year or later.';
+
+    public function destroy(Request $request, InternetSoa $internetSoa): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $data = $request->validate([
+            'passcode' => ['required', 'string', 'digits:4'],
+            'workflow_version' => ['required', 'integer', 'min:1'],
+        ]);
+        if (!hash_equals((string) config('security.internet_soa_delete_passcode'), $data['passcode'])) {
+            throw ValidationException::withMessages(['passcode' => 'The delete passcode is incorrect.']);
+        }
+
+        DB::transaction(function () use ($request, $internetSoa) {
+            DuplicateBills::lock();
+            $record = InternetSoa::whereKey($internetSoa->id)->lockForUpdate()->firstOrFail();
+            RequestRevisions::checkVersion($request, $record);
+            abort_unless($record->canBeDeleted() && !$record->payment()->exists(), 409, 'Processed or paid Internet SOAs cannot be deleted.');
+            $record->delete();
+            SecurityAudit::record('billing', 'request.deleted', $record, ['status' => $record->status]);
+        });
+
+        return response()->json(['message' => 'Internet SOA deleted.']);
+    }
+
     public function returnRequest(Request $request, InternetSoa $internetSoa): JsonResponse
     {
         return response()->json(RequestRevisions::returnRequest($request, $internetSoa));
@@ -220,7 +249,13 @@ class InternetSoaController extends Controller
         }
         if ($sort !== 'id') $query->orderBy('id', $direction);
         $records = $query->paginate($this->pageSize($request));
-        $records->through(fn ($record) => array_merge($record->toArray(), ['duplicate_count' => count(DuplicateBills::matches($record)), 'detail_url' => route('internet-soa.detail', $record), 'attachment_url' => route('internet-soa.attachment', $record)]));
+        $admin = $request->user()->role === 'admin';
+        $records->through(fn ($record) => array_merge($record->toArray(), [
+            'duplicate_count' => count(DuplicateBills::matches($record)),
+            'detail_url' => route('internet-soa.detail', $record),
+            'attachment_url' => route('internet-soa.attachment', $record),
+            'can_delete' => $admin && $record->canBeDeleted(),
+        ]));
         $totals = InternetSoa::selectRaw('status, COUNT(*) as total, SUM(amount) as amount')->groupBy('status')->get()->keyBy('status');
         return response()->json(array_merge($records->toArray(), ['summary' => [
             'needs_revision_count' => (int) ($totals->get('needs_revision')?->total ?? 0),
@@ -240,38 +275,189 @@ class InternetSoaController extends Controller
         abort_unless($request->user()->role === 'admin', 403);
         $data = $request->validate(array_merge(DirectoryLinks::rules(), DuplicateBills::rules(), [
             'store_name' => ['required_without:billing_account_id', 'nullable', 'string', 'max:150'],
-            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
-            'due_date' => ['required', 'date_format:Y-m-d'],
-            'soa' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-            'purchase_request' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
-        ]));
-        $file = $request->file('soa');
-        $path = \App\Services\SafeUploads::store($file, 'internet-soas', 'soa');
-        abort_unless($path, 500, 'Could not save the SOA attachment. Please try again.');
-        $purchaseRequestPath = null;
+            'amount' => ['exclude_unless:billing_account_id,null', 'required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
+        ], self::entryRules()), ['due_date.date_format' => 'Enter a valid due date with a four-digit year.']);
+
+        $paths = [];
         try {
-            $record = new InternetSoa(collect($data)->except(['soa', 'purchase_request'])->all());
-            $record->attachment_path = $path;
-            $record->attachment_name = mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255);
-            if ($purchaseRequest = $request->file('purchase_request')) {
-                $purchaseRequestPath = $purchaseRequest->store('internet-purchase-requests', 'local');
-                abort_unless($purchaseRequestPath, 500, 'Could not save the purchase request. Please try again.');
-                $record->purchase_request_path = $purchaseRequestPath;
-                $record->purchase_request_name = mb_substr(basename(str_replace('\\', '/', $purchaseRequest->getClientOriginalName())), 0, 255);
-            }
-            $record->status = 'awaiting_voucher';
-            $record->created_by = $request->user()->id;
+            $record = $this->prepareEntry($data, $request->user()->id, $paths);
             DB::transaction(function () use ($record) {
                 DuplicateBills::lock();
-                DirectoryLinks::assign($record);
-                DuplicateBills::assertClear($record);
-                $record->save();
+                $this->saveEntry($record);
             });
         } catch (Throwable $error) {
-            Storage::disk('local')->delete($purchaseRequestPath ? [$path, $purchaseRequestPath] : [$path]);
+            Storage::disk('local')->delete($paths);
             throw $error;
         }
-        return response()->json(['message' => 'Internet SOA saved and queued for Accounting voucher processing.'], 201);
+        return response()->json([
+            'message' => $record->attachment_path
+                ? 'Internet SOA saved and queued for Accounting voucher processing.'
+                : 'Internet SOA saved. Attach the statement when it is available to send the request to Accounting.',
+            'status' => $record->status,
+        ], 201);
+    }
+
+    public function availability(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $data = $request->validate(['billing_period' => self::batchPeriodRules()], [
+            'billing_period.after_or_equal' => self::PAST_BILLING_YEAR,
+        ]);
+
+        return response()->json($this->usedDirectoryEntries($data['billing_period']))->header('Cache-Control', 'no-store');
+    }
+
+    public function storeBatch(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $rules = self::entryRules();
+        $data = $request->validate([
+            'billing_period' => self::batchPeriodRules(),
+            'purchase_request_number' => ['required', 'string', 'digits_between:1,8'],
+            'purchase_request' => ['required_if:has_purchase_request,1', ...$rules['purchase_request']],
+            'entries' => ['required', 'array', 'list', 'min:1'],
+            'entries.*' => ['required', 'array:store_id,billing_account_id,due_date,soa,purchase_request,has_soa,has_purchase_request'],
+            'entries.*.store_id' => ['required', 'integer', 'distinct', 'exists:stores,id'],
+            'entries.*.billing_account_id' => ['required', 'integer', 'distinct', 'exists:store_billing_accounts,id'],
+            'entries.*.due_date' => $rules['due_date'],
+            'entries.*.soa' => ['required_if:entries.*.has_soa,1', ...$rules['soa']],
+            'entries.*.purchase_request' => ['required_if:entries.*.has_purchase_request,1', ...$rules['purchase_request']],
+        ], [
+            'billing_period.after_or_equal' => self::PAST_BILLING_YEAR,
+            'purchase_request_number.required' => 'Set the PR number before saving.',
+            'purchase_request_number.digits_between' => 'Enter up to eight digits for the PR number.',
+            'purchase_request.required_if' => 'The selected purchase request did not upload. Try again with fewer attachments.',
+            'entries.*.store_id.distinct' => 'Choose a different store for each request.',
+            'entries.*.billing_account_id.distinct' => 'Choose a different supplier account for each request.',
+            'entries.*.due_date.date_format' => 'Enter a valid due date with a four-digit year.',
+            'entries.*.soa.required_if' => 'The selected statement did not upload. Try again with fewer attachments.',
+            'entries.*.purchase_request.required_if' => 'The selected purchase request did not upload. Try again with fewer attachments.',
+        ]);
+
+        $paths = [];
+        $records = [];
+        $purchaseRequestNumber = str_pad($data['purchase_request_number'], 8, '0', STR_PAD_LEFT);
+        try {
+            $sharedPurchaseRequest = [];
+            if ($file = $data['purchase_request'] ?? null) {
+                $sharedPurchaseRequest = $this->storePurchaseRequest($file, $paths, 'purchase_request');
+            }
+
+            foreach ($data['entries'] as $index => $entry) {
+                $record = $this->prepareEntry($entry + [
+                    'billing_period' => $data['billing_period'],
+                    'purchase_request_number' => $purchaseRequestNumber,
+                ], $request->user()->id, $paths, "entries.$index.");
+                if ($sharedPurchaseRequest && !$record->purchase_request_path) {
+                    $record->forceFill($sharedPurchaseRequest);
+                }
+                $records[] = $record;
+            }
+
+            DB::transaction(function () use ($records, $data) {
+                DuplicateBills::lock();
+                $used = $this->usedDirectoryEntries($data['billing_period']);
+                foreach ($records as $index => $record) {
+                    if (in_array((int) $record->store_id, $used['store_ids'], true)
+                        || in_array((int) $record->billing_account_id, $used['billing_account_ids'], true)) {
+                        throw ValidationException::withMessages(["entries.$index.store_id" => 'This store or supplier account already has an Internet SOA for the selected billing month.']);
+                    }
+                    try {
+                        $this->saveEntry($record);
+                    } catch (ValidationException $error) {
+                        throw ValidationException::withMessages(collect($error->errors())->mapWithKeys(
+                            fn ($messages, $field) => ["entries.$index.$field" => $messages]
+                        )->all());
+                    }
+                }
+            });
+        } catch (Throwable $error) {
+            Storage::disk('local')->delete($paths);
+            throw $error;
+        }
+
+        $count = count($records);
+        $statuses = array_unique(array_map(fn ($record) => $record->status, $records));
+
+        return response()->json([
+            'message' => $count === 1 ? 'Internet SOA saved.' : "$count Internet SOAs saved.",
+            'status' => count($statuses) === 1 ? reset($statuses) : 'all',
+        ], 201);
+    }
+
+    private static function batchPeriodRules(): array
+    {
+        $firstMonthOfYear = now('Asia/Manila')->format('Y').'-01';
+
+        return ['bail', 'required', 'date_format:Y-m', 'regex:/^[1-9][0-9]{3}-[0-9]{2}$/D', 'after_or_equal:'.$firstMonthOfYear];
+    }
+
+    private static function entryRules(): array
+    {
+        $attachment = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'];
+
+        return [
+            'due_date' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:1000-01-01', 'before_or_equal:9999-12-31'],
+            'soa' => $attachment,
+            'purchase_request' => $attachment,
+        ];
+    }
+
+    private function usedDirectoryEntries(string $period): array
+    {
+        $records = DuplicateBills::activeForPeriod('internet-soa', $period)->orderBy('id')->get(['store_id', 'billing_account_id']);
+
+        return [
+            'store_ids' => $records->pluck('store_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all(),
+            'billing_account_ids' => $records->pluck('billing_account_id')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all(),
+        ];
+    }
+
+    private function prepareEntry(array $data, int $userId, array &$paths, string $fieldPrefix = ''): InternetSoa
+    {
+        $record = new InternetSoa(collect($data)->except(['soa', 'purchase_request', 'has_soa', 'has_purchase_request'])->all());
+        $record->created_by = $userId;
+
+        if ($file = $data['soa'] ?? null) {
+            $path = SafeUploads::store($file, 'internet-soas', $fieldPrefix.'soa');
+            abort_unless($path, 500, 'Could not save the SOA attachment. Please try again.');
+            $paths[] = $path;
+            $record->attachment_path = $path;
+            $record->attachment_name = mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255);
+        }
+        if ($file = $data['purchase_request'] ?? null) {
+            $record->forceFill($this->storePurchaseRequest($file, $paths, $fieldPrefix.'purchase_request'));
+        }
+        $record->status = $record->attachment_path ? 'awaiting_voucher' : 'awaiting_soa';
+
+        return $record;
+    }
+
+    private function storePurchaseRequest(UploadedFile $file, array &$paths, string $field): array
+    {
+        $path = SafeUploads::store($file, 'internet-purchase-requests', $field);
+        abort_unless($path, 500, 'Could not save the purchase request. Please try again.');
+        $paths[] = $path;
+
+        return [
+            'purchase_request_path' => $path,
+            'purchase_request_name' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255),
+        ];
+    }
+
+    private function saveEntry(InternetSoa $record): void
+    {
+        $usesSavedAccount = $record->billing_account_id !== null;
+        $account = DirectoryLinks::assign($record);
+        if ($usesSavedAccount) {
+            $amount = $account?->amount;
+            if ($amount === null || $amount <= 0) {
+                throw ValidationException::withMessages(['amount' => 'Set a positive amount for this supplier account in Stores & suppliers before saving.']);
+            }
+            $record->amount = $amount;
+        }
+        DuplicateBills::assertClear($record);
+        $record->save();
     }
 
     public function purchaseRequest(Request $request, InternetSoa $internetSoa): StreamedResponse
