@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MarketingActivity;
 use App\Models\MarketingDocument;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use DOMDocument;
 use DOMElement;
@@ -28,10 +31,41 @@ class MarketingDocumentController extends Controller
                 'savedCount' => (clone $owned)->count(),
                 'updatedThisMonth' => (clone $owned)->where('updated_at', '>=', $month)
                     ->where('updated_at', '<', $month->copy()->addMonth())->count(),
+                'activityWeeks' => $this->activityWeeks(),
                 'recentMemos' => $owned->latest('updated_at')->orderByDesc('id')
                     ->limit(5)->get(['id', 'title', 'updated_at']),
             ],
         ]);
+    }
+
+    private function activityWeeks(): array
+    {
+        $start = now('Asia/Manila')->startOfWeek(Carbon::MONDAY);
+        $weekCount = 6;
+        $weeks = [];
+        for ($offset = 0; $offset < $weekCount; $offset++) {
+            $week = $start->copy()->addWeeks($offset);
+            $weeks[$week->toDateString()] = [
+                'start' => $week->toDateString(),
+                'end' => $week->addDays(6)->toDateString(),
+                'calendarDay' => null,
+                'counts' => array_fill_keys(MarketingActivity::TYPES, 0),
+            ];
+        }
+
+        $dailyCounts = MarketingActivity::query()
+            ->whereBetween('activity_date', [$start->toDateString(), $start->copy()->addWeeks($weekCount)->subDay()->toDateString()])
+            ->select('activity_date', 'activity_type')->selectRaw('COUNT(*) as total')
+            ->groupBy('activity_date', 'activity_type')->orderBy('activity_date')->get();
+
+        foreach ($dailyCounts as $day) {
+            $weekStart = Carbon::parse($day->activity_date, 'Asia/Manila')->startOfWeek(Carbon::MONDAY)->toDateString();
+            $type = in_array($day->activity_type, MarketingActivity::TYPES, true) ? $day->activity_type : 'Other';
+            $weeks[$weekStart]['counts'][$type] += (int) $day->total;
+            $weeks[$weekStart]['calendarDay'] ??= $day->activity_date;
+        }
+
+        return array_values($weeks);
     }
 
     public function create(Request $request, AuthController $auth)
@@ -39,9 +73,23 @@ class MarketingDocumentController extends Controller
         $owned = MarketingDocument::where('user_id', $request->user()->id);
         if ($request->boolean('registry')) {
             $search = trim($request->string('q')->limit(120)->toString());
-            $memos = $owned->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'))
-                ->latest('updated_at')->orderByDesc('id')->paginate(25, ['id', 'title', 'updated_at'])->withQueryString();
-            return $auth->page($request, 'marketing-document-create', ['memoRegistry' => $memos, 'memoSearch' => $search]);
+            $sort = $request->query('sort');
+            $sort = in_array($sort, ['oldest', 'title'], true) ? $sort : 'updated';
+            $perPage = $request->integer('per_page', 25);
+            $perPage = in_array($perPage, [10, 25, 50], true) ? $perPage : 25;
+            $memos = $owned->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'));
+            $memos = match ($sort) {
+                'oldest' => $memos->orderBy('updated_at')->orderBy('id'),
+                'title' => $memos->orderBy('title')->orderBy('id'),
+                default => $memos->latest('updated_at')->orderByDesc('id'),
+            };
+
+            return $auth->page($request, 'marketing-document-create', [
+                'memoRegistry' => $memos->paginate($perPage, ['id', 'title', 'updated_at', 'status', 'tags'])->withQueryString(),
+                'memoSearch' => $search,
+                'memoSort' => $sort,
+                'memoStatuses' => MarketingDocument::STATUSES,
+            ]);
         }
         $id = $request->integer('memo');
         $document = $id ? $owned->findOrFail($id) : ($request->boolean('fresh') ? null : $owned->latest('updated_at')->first());
@@ -88,8 +136,23 @@ class MarketingDocumentController extends Controller
         abort_unless($document->user_id === $request->user()->id, 404);
         $copy = $document->replicate();
         $copy->title = mb_substr($document->title, 0, 247).' (copy)';
+        $copy->status = 'draft';
         $copy->save();
         return response()->json($this->saveResult($copy), 201);
+    }
+
+    public function updateDetails(Request $request, MarketingDocument $document): JsonResponse
+    {
+        abort_unless($document->user_id === $request->user()->id, 404);
+        $data = $request->validate([
+            'status' => ['required', 'string', Rule::in(array_keys(MarketingDocument::STATUSES))],
+            'tags' => ['present', 'array', 'max:10'],
+            'tags.*' => ['required', 'string', 'max:32', 'not_regex:/,/'],
+        ]);
+        $data['tags'] = collect($data['tags'])->unique(fn (string $tag) => Str::lower($tag))->values()->all();
+        $document->update($data);
+
+        return response()->json($this->saveResult($document));
     }
 
     private function revision(MarketingDocument $document): string

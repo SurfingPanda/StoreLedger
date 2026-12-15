@@ -27,7 +27,9 @@ type StageBox = { left: number; top: number; width: number; height: number };
 
 function MemoEditor({ data }: { data: AppData }) {
   const editor = useRef<HTMLDivElement>(null); const stage = useRef<HTMLDivElement>(null); const imageInput = useRef<HTMLInputElement>(null); const savedRange = useRef<Range | null>(null); const activeCell = useRef<HTMLTableCellElement | null>(null); const stopDrag = useRef<(() => void) | null>(null);
-  const [title, setTitle] = useState(data.marketingDocument?.title ?? 'Untitled memo'); const [status, setStatus] = useState(data.marketingDocument ? 'Saved memo' : 'Draft'); const [busy, setBusy] = useState(false); const [tableMenu, setTableMenu] = useState(false); const [tableRows, setTableRows] = useState('4'); const [tableColumns, setTableColumns] = useState('3');
+  const [title, setTitle] = useState(data.marketingDocument?.title ?? 'Untitled memo'); const [status, setStatus] = useState(data.marketingDocument ? 'Saved memo' : 'Draft'); const [busy, setBusy] = useState(false); const [tableRows, setTableRows] = useState('4'); const [tableColumns, setTableColumns] = useState('3');
+  const formatbar = useRef<HTMLDivElement>(null);
+  const [tableMenuLeft, setTableMenuLeft] = useState<number | null>(null);
   const [activeTable, setActiveTable] = useState<HTMLTableElement | null>(null); const [tableBox, setTableBox] = useState<StageBox | null>(null);
   const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
   const [imageBox, setImageBox] = useState<StageBox | null>(null);
@@ -432,7 +434,7 @@ function MemoEditor({ data }: { data: AppData }) {
     selectCell(image ? null : cell);
   }
 
-  function insertTable() { checkpoint(); restoreSelection(); const rows = Number(tableRows), cols = Number(tableColumns); const html = `<table style="width:100%;border-collapse:collapse;table-layout:fixed"><tbody>${Array.from({length:rows},(_,r)=>`<tr>${Array.from({length:cols},(_,c)=>r===0?`<th style="border:1px solid #183b73;background-color:#183b73;color:#fff;padding:6px">Heading ${c+1}</th>`:'<td style="border:1px solid #64748b;padding:6px">Type here</td>').join('')}</tr>`).join('')}</tbody></table><p><br></p>`; document.execCommand('insertHTML',false,html); setTableMenu(false); markEdited(); rememberSelection(); }
+  function insertTable() { checkpoint(); restoreSelection(); const rows = Number(tableRows), cols = Number(tableColumns); const html = `<table style="width:100%;border-collapse:collapse;table-layout:fixed"><tbody>${Array.from({length:rows},(_,r)=>`<tr>${Array.from({length:cols},(_,c)=>r===0?`<th style="border:1px solid #183b73;background-color:#183b73;color:#fff;padding:6px">Heading ${c+1}</th>`:'<td style="border:1px solid #64748b;padding:6px">Type here</td>').join('')}</tr>`).join('')}</tbody></table><p><br></p>`; document.execCommand('insertHTML',false,html); setTableMenuLeft(null); markEdited(); rememberSelection(); }
   async function insertImage(file?: File) {
     if (!file || !file.type.startsWith('image/')) return;
     if (file.size > 8 * 1024 * 1024) {
@@ -613,20 +615,81 @@ function MemoEditor({ data }: { data: AppData }) {
       <button type="button" className="memo-save-button" disabled={!hasChanges || isSaving || busy || conflict} aria-busy={isSaving || undefined} onClick={() => void save()}><Save size={15}/>{isSaving ? 'Saving…' : 'Save'}</button>
     </div>
   </div>
-  <div className="memo-formatbar" role="toolbar" aria-label="Document formatting"><select className="memo-select-tool" defaultValue="p" onMouseDown={rememberSelection} onChange={e=>command('formatBlock',e.target.value)}><option value="p">Normal text</option><option value="h1">Title</option><option value="h2">Heading 1</option><option value="h3">Heading 2</option><option value="blockquote">Quote</option></select><select className="memo-select-tool memo-font-select" defaultValue="Arial" onMouseDown={rememberSelection} onChange={e=>command('fontName',e.target.value)}>{['Arial','Calibri','Georgia','Times New Roman','Verdana'].map(x=><option key={x}>{x}</option>)}</select><select className="memo-select-tool memo-size-select" defaultValue="3" onMouseDown={rememberSelection} onChange={e=>command('fontSize',e.target.value)}>{['1','2','3','4','5','6','7'].map((s,i)=><option key={s} value={s}>{[8,10,12,14,18,24,32][i]}</option>)}</select><span className="memo-tool-divider"/>{toolbarButton('Bold',<Bold size={17}/>,()=>command('bold'))}{toolbarButton('Italic',<Italic size={17}/>,()=>command('italic'))}{toolbarButton('Underline',<Underline size={17}/>,()=>command('underline'))}{toolbarButton('Strikethrough',<Strikethrough size={17}/>,()=>command('strikeThrough'))}<span className="memo-tool-divider"/>{toolbarButton('Align left',<AlignLeft size={17}/>,()=>command('justifyLeft'))}{toolbarButton('Align center',<AlignCenter size={17}/>,()=>command('justifyCenter'))}{toolbarButton('Align right',<AlignRight size={17}/>,()=>command('justifyRight'))}{toolbarButton('Justify',<AlignJustify size={17}/>,()=>command('justifyFull'))}{toolbarButton('Bulleted list',<List size={17}/>,()=>command('insertUnorderedList'))}{toolbarButton('Numbered list',<ListOrdered size={17}/>,()=>command('insertOrderedList'))}<span className="memo-tool-divider"/>{toolbarButton('Undo',<Undo2 size={17}/>,()=>command('undo'))}{toolbarButton('Redo',<Redo2 size={17}/>,()=>command('redo'))}{toolbarButton('Insert link',<Link2 size={17}/>,()=>{const href=window.prompt('Paste a web address or email link');if(href)command('createLink',href);})}<div className="memo-insert-table-wrap"><button type="button" className="memo-tool-button" title="Insert table" onMouseDown={e=>e.preventDefault()} onClick={()=>{rememberSelection();setTableMenu(v=>!v);}}><Table2 size={17}/><ChevronDown size={12}/></button>{tableMenu&&<div className="memo-table-menu"><strong>Insert a table</strong><label>Rows<select value={tableRows} onChange={e=>setTableRows(e.target.value)}>{Array.from({length:15},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label><label>Columns<select value={tableColumns} onChange={e=>setTableColumns(e.target.value)}>{Array.from({length:10},(_,i)=><option key={i+1}>{i+1}</option>)}</select></label><button type="button" onMouseDown={e=>e.preventDefault()} onClick={insertTable}>Insert table</button></div>}</div>{toolbarButton('Insert image',<ImagePlus size={17}/>,()=>{rememberSelection();imageInput.current?.click();})}<input ref={imageInput} type="file" accept="image/*" hidden onChange={e=>{void insertImage(e.target.files?.[0]);e.currentTarget.value='';}}/>{toolbarButton('Insert page break',<span>↵</span>,()=>command('insertHTML','<hr style="page-break-after:always"><p><br></p>'))}<span className="memo-format-hint">{activeImage ? 'Drag the image corner to resize' : 'Drag table borders to resize'}</span>
-    <div className="memo-format-actions">
-      <select className="memo-select-tool memo-zoom-select" value={zoomMode} aria-label="Zoom" onChange={event => setZoomMode(event.target.value)}>
-        <option value="fit">Fit to width</option><option value="0.5">50%</option>
-        <option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option>
+  <div className="memo-toolbar-region">
+    <div className="memo-formatbar" ref={formatbar} role="toolbar" aria-label="Document formatting"
+      onScroll={() => setTableMenuLeft(null)}>
+      <select className="memo-select-tool" defaultValue="p" aria-label="Paragraph style" onMouseDown={rememberSelection}
+        onChange={event => command('formatBlock', event.target.value)}>
+        <option value="p">Normal text</option>
+        <option value="h1">Title</option>
+        <option value="h2">Heading 1</option>
+        <option value="h3">Heading 2</option>
+        <option value="blockquote">Quote</option>
       </select>
-      <button type="button" className="memo-appbar-button" disabled={busy} onClick={() => void createPdf(true)}>PDF preview</button>
-      <button type="button" className="memo-appbar-button" onClick={() => window.print()}><Printer size={15}/>Print</button>
-      <button type="button" className="memo-appbar-button" onClick={openImageResize}><Scaling size={15}/>Resize image</button>
-      <button type="button" className="memo-appbar-button" onClick={() => setFullView(value => !value)}>
-        {fullView ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
-        {fullView ? 'Exit full view' : 'Full view'}
-      </button>
+      <select className="memo-select-tool memo-font-select" defaultValue="Arial" aria-label="Font" onMouseDown={rememberSelection}
+        onChange={event => command('fontName', event.target.value)}>
+        {['Arial', 'Calibri', 'Georgia', 'Times New Roman', 'Verdana'].map(font => <option key={font}>{font}</option>)}
+      </select>
+      <select className="memo-select-tool memo-size-select" defaultValue="3" aria-label="Font size" onMouseDown={rememberSelection}
+        onChange={event => command('fontSize', event.target.value)}>
+        {[8, 10, 12, 14, 18, 24, 32].map((size, index) => <option key={size} value={index + 1}>{size}</option>)}
+      </select>
+      <span className="memo-tool-divider"/>
+      {toolbarButton('Bold', <Bold size={17}/>, () => command('bold'))}
+      {toolbarButton('Italic', <Italic size={17}/>, () => command('italic'))}
+      {toolbarButton('Underline', <Underline size={17}/>, () => command('underline'))}
+      {toolbarButton('Strikethrough', <Strikethrough size={17}/>, () => command('strikeThrough'))}
+      <span className="memo-tool-divider"/>
+      {toolbarButton('Align left', <AlignLeft size={17}/>, () => command('justifyLeft'))}
+      {toolbarButton('Align center', <AlignCenter size={17}/>, () => command('justifyCenter'))}
+      {toolbarButton('Align right', <AlignRight size={17}/>, () => command('justifyRight'))}
+      {toolbarButton('Justify', <AlignJustify size={17}/>, () => command('justifyFull'))}
+      {toolbarButton('Bulleted list', <List size={17}/>, () => command('insertUnorderedList'))}
+      {toolbarButton('Numbered list', <ListOrdered size={17}/>, () => command('insertOrderedList'))}
+      <span className="memo-tool-divider"/>
+      {toolbarButton('Undo', <Undo2 size={17}/>, () => command('undo'))}
+      {toolbarButton('Redo', <Redo2 size={17}/>, () => command('redo'))}
+      {toolbarButton('Insert link', <Link2 size={17}/>, () => {
+        const href = window.prompt('Paste a web address or email link');
+        if (href) command('createLink', href);
+      })}
+      <button type="button" className="memo-tool-button" title="Insert table" aria-label="Insert table"
+        aria-expanded={tableMenuLeft !== null} aria-controls={tableMenuLeft !== null ? 'memo-table-menu' : undefined}
+        onMouseDown={event => event.preventDefault()} onClick={event => {
+          rememberSelection();
+          const left = event.currentTarget.getBoundingClientRect().left - (formatbar.current?.getBoundingClientRect().left ?? 0);
+          setTableMenuLeft(current => current === null ? left : null);
+        }}><Table2 size={17}/><ChevronDown size={12}/></button>
+      {toolbarButton('Insert image', <ImagePlus size={17}/>, () => { rememberSelection(); imageInput.current?.click(); })}
+      <input ref={imageInput} type="file" accept="image/*" hidden onChange={event => {
+        void insertImage(event.target.files?.[0]);
+        event.currentTarget.value = '';
+      }}/>
+      {toolbarButton('Insert page break', <span>↵</span>, () => command('insertHTML', '<hr style="page-break-after:always"><p><br></p>'))}
+      <div className="memo-format-actions">
+        <select className="memo-select-tool memo-zoom-select" value={zoomMode} aria-label="Zoom" onChange={event => setZoomMode(event.target.value)}>
+          <option value="fit">Fit to width</option><option value="0.5">50%</option>
+          <option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option>
+        </select>
+        <button type="button" className="memo-appbar-button" disabled={busy} onClick={() => void createPdf(true)}>PDF preview</button>
+        <button type="button" className="memo-appbar-button" onClick={() => window.print()}><Printer size={15}/>Print</button>
+        <button type="button" className="memo-appbar-button" onClick={openImageResize}><Scaling size={15}/>Resize image</button>
+        <button type="button" className="memo-appbar-button" onClick={() => setFullView(value => !value)}>
+          {fullView ? <Minimize2 size={15}/> : <Maximize2 size={15}/>}
+          {fullView ? 'Exit full view' : 'Full view'}
+        </button>
+      </div>
     </div>
+    {tableMenuLeft !== null && <div id="memo-table-menu" className="memo-table-menu" style={{ left: `clamp(8px, ${tableMenuLeft}px, max(8px, 100% - 234px))` }}>
+      <strong>Insert a table</strong>
+      <label>Rows<select value={tableRows} onChange={event => setTableRows(event.target.value)} autoFocus>
+        {Array.from({ length: 15 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
+      </select></label>
+      <label>Columns<select value={tableColumns} onChange={event => setTableColumns(event.target.value)}>
+        {Array.from({ length: 10 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
+      </select></label>
+      <button type="button" onMouseDown={event => event.preventDefault()} onClick={insertTable}>Insert table</button>
+    </div>}
   </div>
   {selectImageHint && <p className="memo-save-message" role="status">Select an image in the memo, then click Resize image.</p>}
   {saveError && <p className="memo-save-message" role="status">{saveError}</p>}

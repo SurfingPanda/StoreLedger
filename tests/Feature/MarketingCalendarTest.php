@@ -2,13 +2,66 @@
 
 namespace Tests\Feature;
 
+use App\Models\MarketingActivity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class MarketingCalendarTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_groups_shared_activities_into_six_calendar_weeks(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-28 01:00:00', 'Asia/Manila'));
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $colleague = User::factory()->create(['role' => User::MARKETING_ROLE]);
+
+        foreach ([
+            [$author, '2026-12-27', 'Campaign'],
+            [$author, '2027-01-01', 'Campaign'],
+            [$colleague, '2027-01-01', 'Campaign'],
+            [$colleague, '2027-01-03', null],
+            [$colleague, '2027-01-04', 'Promotion'],
+            [$author, '2027-02-07', 'Event'],
+            [$author, '2027-02-08', 'Event'],
+        ] as [$owner, $date, $type]) {
+            MarketingActivity::create([
+                'user_id' => $owner->id, 'activity_date' => $date, 'title' => 'Calendar entry', 'activity_type' => $type,
+            ]);
+        }
+
+        $dashboard = $this->actingAs($author)->withoutVite()->get(route('marketing.workspace'))->assertOk();
+        $weeks = $dashboard->viewData('appData')['marketingDashboard']['activityWeeks'];
+
+        $this->assertCount(6, $weeks);
+        $this->assertSame('2026-12-28', $weeks[0]['start']);
+        $this->assertSame('2027-01-03', $weeks[0]['end']);
+        $this->assertSame('2027-01-01', $weeks[0]['calendarDay']);
+        $this->assertSame(2, $weeks[0]['counts']['Campaign']);
+        $this->assertSame(1, $weeks[0]['counts']['Other']);
+        $this->assertSame(1, $weeks[1]['counts']['Promotion']);
+        $this->assertNull($weeks[2]['calendarDay']);
+        $this->assertSame('2027-02-07', $weeks[5]['end']);
+        $this->assertSame([3, 1, 0, 0, 0, 1], array_map(fn ($week) => array_sum($week['counts']), $weeks));
+    }
+
+    public function test_week_view_loads_activities_that_cross_the_month_boundary(): void
+    {
+        $user = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        foreach (['2026-12-27', '2026-12-28', '2027-01-02', '2027-01-31', '2027-02-01'] as $date) {
+            MarketingActivity::create(['user_id' => $user->id, 'activity_date' => $date, 'title' => 'Calendar entry']);
+        }
+
+        $this->actingAs($user)->withoutVite()
+            ->get(route('marketing.calendar', ['month' => '2027-01']))->assertOk()
+            ->assertViewHas('appData.marketingCalendar.activities', fn ($entries) =>
+                $entries->pluck('activity_date')->all() === ['2027-01-02', '2027-01-31']);
+        $this->get(route('marketing.calendar', ['month' => '2027-01', 'view' => 'week']))->assertOk()
+            ->assertViewHas('appData.marketingCalendar.activities', fn ($entries) =>
+                $entries->pluck('activity_date')->all() === ['2026-12-28', '2027-01-02', '2027-01-31']);
+    }
 
     public function test_marketing_can_share_activities_but_only_the_creator_can_change_them(): void
     {

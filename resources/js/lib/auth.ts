@@ -1,4 +1,7 @@
 type SavedMemo = { id: number; title: string; updated_at: string };
+export type MemoStatus = 'draft' | 'in_review' | 'approved' | 'published';
+export type RegistryMemo = SavedMemo & { status: MemoStatus; tags: string[] | null };
+export type MarketingActivityWeek = { start: string; end: string; calendarDay: string | null; counts: Record<string, number> };
 
 export type MarketingActivity = {
   id: number;
@@ -17,12 +20,18 @@ export type AppData = {
   page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'marketing-calendar' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
   marketingDocument?: { id: number; title: string; content: string; revision: string; updated_at: string } | null;
   marketingCalendar?: { month: string; today: string; activities: MarketingActivity[]; activityTypes: string[] };
-  marketingDashboard?: { savedCount: number; updatedThisMonth: number; recentMemos: SavedMemo[] };
+  marketingDashboard?: { savedCount: number; updatedThisMonth: number; recentMemos: SavedMemo[]; activityWeeks: MarketingActivityWeek[] };
   barcodePrefixes?: Record<'bw' | 'asset', string>;
   barcodeCategories?: Record<string, string>;
   marketingStarterPassword?: string;
-  memoRegistry?: { data: SavedMemo[]; prev_page_url: string | null; next_page_url: string | null };
+  memoRegistry?: {
+    data: RegistryMemo[]; current_page: number; last_page: number; total: number;
+    from: number | null; to: number | null; per_page: number;
+    prev_page_url: string | null; next_page_url: string | null;
+  };
   memoSearch?: string;
+  memoSort?: 'updated' | 'oldest' | 'title';
+  memoStatuses?: Record<MemoStatus, string>;
   renewalId?: number;
   email: string;
   loggedOut?: boolean;

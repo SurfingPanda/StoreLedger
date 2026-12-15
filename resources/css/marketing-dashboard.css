@@ -44,7 +44,8 @@
 }
 
 .marketing-dashboard-recent,
-.marketing-dashboard-overview {
+.marketing-dashboard-overview,
+.marketing-dashboard-activity {
   min-width: 0;
   background: #fff;
   border: 1px solid #dbe3f2;
@@ -78,6 +79,72 @@
 }
 
 .marketing-dashboard-panel-heading a:hover { text-decoration: underline; }
+
+.marketing-dashboard-activity { margin-bottom: 20px; }
+.marketing-dashboard-activity .marketing-dashboard-panel-heading p {
+  margin: 3px 0 0;
+  color: #4e607e;
+  font-size: .84rem;
+}
+
+.marketing-activity-weeks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 24px 20px 4px;
+  list-style: none;
+}
+
+.marketing-activity-week {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 6px;
+  color: #455675;
+  text-align: center;
+  text-decoration: none;
+}
+
+.marketing-activity-week:hover { background: #f4f7ff; color: #2148a5; }
+.marketing-activity-week time { padding: 8px 2px 4px; font-size: .8rem; }
+.marketing-activity-track {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 136px;
+  border-bottom: 1px solid #dbe3f2;
+}
+
+.marketing-activity-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  width: min(48%, 60px);
+}
+
+.marketing-activity-segment { flex-basis: 0; }
+.marketing-activity-segment:last-child { border-radius: 4px 4px 0 0; }
+.marketing-activity-count {
+  position: absolute;
+  inset: auto 0 100%;
+  padding-bottom: 3px;
+  color: #142650;
+  font-size: .85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.marketing-activity-legend,
+.marketing-activity-empty {
+  margin: 0;
+  padding: 8px 20px 16px;
+  color: #4e607e;
+  font-size: .82rem;
+}
+
+.marketing-activity-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; }
+.marketing-activity-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.marketing-activity-legend li span { width: 9px; height: 9px; border-radius: 2px; }
 
 .marketing-dashboard-recent ul { margin: 0; padding: 0; list-style: none; }
 .marketing-dashboard-recent li { border-top: 1px solid #e5ebf5; }
@@ -135,6 +202,10 @@
 
 @media (max-width: 540px) {
   .marketing-dashboard-heading { margin-bottom: 16px; }
+  .marketing-dashboard-activity { margin-bottom: 14px; }
+  .marketing-activity-track { height: 108px; }
+  .marketing-activity-week time { font-size: .74rem; }
+  .marketing-activity-weeks, .marketing-activity-legend, .marketing-activity-empty { padding-inline: 14px; }
   .marketing-dashboard-panels { gap: 14px; }
   .marketing-dashboard-panel-heading, .marketing-dashboard-memo, .marketing-dashboard-stats > div { padding-inline: 14px; }
   .marketing-dashboard-memo { grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; }

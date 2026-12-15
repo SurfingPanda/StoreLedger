@@ -57,6 +57,63 @@ class MarketingMemosTest extends TestCase
             )->assertDontSee('Private memo');
     }
 
+    public function test_document_registry_filters_and_sorts_the_signed_in_users_memos(): void
+    {
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $other = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $this->freezeTime();
+
+        for ($number = 1; $number <= 12; $number++) {
+            $memo = new MarketingDocument([
+                'user_id' => $author->id, 'title' => sprintf('Campaign %02d', $number), 'content' => '<p>Memo</p>',
+            ]);
+            $memo->forceFill(['updated_at' => now()->addMinutes($number)])->save();
+        }
+        MarketingDocument::create(['user_id' => $other->id, 'title' => 'Campaign 00', 'content' => '<p>Private</p>']);
+        MarketingDocument::create(['user_id' => $author->id, 'title' => 'Unrelated memo', 'content' => '<p>Memo</p>']);
+
+        $query = ['registry' => 1, 'q' => 'Campaign', 'sort' => 'title', 'per_page' => 10];
+        $response = $this->actingAs($author)->withoutVite()->get(route('marketing.memo.create', $query))
+            ->assertOk()->assertViewHas('appData.memoSort', 'title');
+        $registry = $response->viewData('appData')['memoRegistry'];
+        $this->assertSame(12, $registry->total());
+        $this->assertCount(10, $registry);
+        $this->assertSame('Campaign 01', $registry->first()->title);
+        $this->get($registry->nextPageUrl())->assertOk()
+            ->assertViewHas('appData.memoRegistry', fn ($memos) => $memos->pluck('title')->all() === ['Campaign 11', 'Campaign 12']);
+
+        $this->get(route('marketing.memo.create', array_replace($query, ['sort' => 'unknown', 'per_page' => 1000])))->assertOk()
+            ->assertViewHas('appData.memoSort', 'updated')
+            ->assertViewHas('appData.memoRegistry', fn ($memos) => $memos->perPage() === 25 && $memos->first()->title === 'Campaign 12');
+    }
+
+    public function test_document_registry_stores_status_and_tags_for_the_memo_owner(): void
+    {
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $other = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $memo = MarketingDocument::create(['user_id' => $author->id, 'title' => 'Holiday promo', 'content' => '<p>Memo</p>']);
+        $url = route('marketing.documents.details', $memo);
+        $details = ['status' => 'published', 'tags' => ['Holiday', 'Campaign', 'holiday']];
+
+        $this->assertSame('draft', $memo->refresh()->status);
+        $this->actingAs($other)->postJson($url, $details)->assertNotFound();
+        $this->actingAs($author)->postJson($url, ['status' => 'unknown', 'tags' => ['too,long']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['status', 'tags.0']);
+        $this->postJson($url, $details)->assertOk();
+
+        $this->withoutVite()->get(route('marketing.memo.create', ['registry' => 1]))->assertOk()
+            ->assertViewHas('appData.memoRegistry', fn ($registry) => $registry->first()->status === 'published'
+                && $registry->first()->tags === ['Holiday', 'Campaign']);
+
+        $copyId = $this->postJson(route('marketing.documents.duplicate', $memo))->assertCreated()->json('document_id');
+        $copy = MarketingDocument::findOrFail($copyId);
+        $this->assertSame('draft', $copy->status);
+        $this->assertSame(['Holiday', 'Campaign'], $copy->tags);
+        $this->assertSame('published', $memo->fresh()->status);
+        $this->postJson($url, ['status' => 'in_review', 'tags' => []])->assertOk();
+        $this->assertSame([], $memo->fresh()->tags);
+    }
+
     public function test_marketing_can_edit_its_own_profile_and_password(): void
     {
         $user = User::factory()->create(['role' => User::MARKETING_ROLE, 'password' => 'original-password']);

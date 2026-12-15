@@ -16,8 +16,14 @@ class MarketingActivityController extends Controller
         $today = now('Asia/Manila');
         $validated = $request->validate(['month' => ['sometimes', 'required', 'date_format:Y-m', 'regex:/^[1-9][0-9]{3}-[0-9]{2}$/']]);
         $month = Carbon::createFromFormat('!Y-m', $validated['month'] ?? $today->format('Y-m'), $today->timezone);
+        $start = $month->copy();
+        $end = $month->copy()->endOfMonth();
+        if ($request->query('view') === 'week') {
+            $start->startOfWeek(Carbon::MONDAY);
+            $end->endOfWeek(Carbon::SUNDAY);
+        }
         $activities = MarketingActivity::query()
-            ->whereBetween('activity_date', [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()])
+            ->whereBetween('activity_date', [$start->toDateString(), $end->toDateString()])
             ->orderBy('activity_date')->orderBy('id')->get();
 
         return $auth->page($request, 'marketing-calendar', [
