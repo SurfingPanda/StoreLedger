@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Filter, MapPin, Plus, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, MapPin, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { post, RequestError, type AppData, type MarketingActivity } from '@/lib/auth';
 import '../../css/marketing-calendar.css';
@@ -277,7 +277,7 @@ export default function MarketingCalendar({ data, search }: { data: AppData; sea
     </div>
 
     <Dialog open={dialog !== null} onOpenChange={open => { if (!open && !busy) openDialog(null); }}>
-      {dialog && <DialogContent className="marketing-calendar-dialog" showClose={false}
+      {dialog && <DialogContent className={`marketing-calendar-dialog${dialog.mode === 'view' ? ' marketing-calendar-detail-dialog' : ''}`} showClose={false}
         onEscapeKeyDown={event => { if (busy) event.preventDefault(); }}
         onInteractOutside={event => { if (busy) event.preventDefault(); }}
         onCloseAutoFocus={event => {
@@ -286,9 +286,13 @@ export default function MarketingCalendar({ data, search }: { data: AppData; sea
         }}>
         <header className="marketing-calendar-panel-header">
           <div>
+            {dialog.mode === 'view' && dialog.activity.activity_type && <span className="marketing-calendar-detail-type">{dialog.activity.activity_type}</span>}
             <DialogTitle ref={dialogHeading} tabIndex={-1}>{dialog.mode === 'new' ? 'Add activity' : dialog.mode === 'edit' ? 'Edit activity'
               : dialog.mode === 'remove' ? 'Remove activity?' : activity?.title ?? 'Day agenda'}</DialogTitle>
-            <DialogDescription>{dayLabel.format(atUtc(activity?.activity_date ?? selected))}</DialogDescription>
+            <DialogDescription className={dialog.mode === 'view' ? 'marketing-calendar-detail-date' : undefined}>
+              {dialog.mode === 'view' && <CalendarDays size={16} aria-hidden="true" />}
+              {dayLabel.format(atUtc(activity?.activity_date ?? selected))}
+            </DialogDescription>
           </div>
           <button type="button" className="marketing-calendar-dialog-close" aria-label="Close" disabled={busy}
             onClick={() => openDialog(null)}><X size={20} aria-hidden="true" /></button>
@@ -328,21 +332,35 @@ export default function MarketingCalendar({ data, search }: { data: AppData; sea
           </ul> : <p>No activities scheduled.</p>}
           <div className="marketing-calendar-actions"><button type="button" className="marketing-calendar-primary" onClick={() => openDialog({ mode: 'new' })}>Add activity</button></div>
         </div>}
-        {dialog.mode === 'view' && <div className="marketing-calendar-dialog-body">
-          <dl className="marketing-calendar-details">
-            {dialog.activity.activity_type && <div><dt>Activity type</dt><dd>{dialog.activity.activity_type}</dd></div>}
-            <div><dt>Time</dt><dd>{activityTime(dialog.activity)}{dialog.activity.starts_at && ' (Philippine time)'}</dd></div>
-            {dialog.activity.location && <div><dt>Location or channel</dt><dd>{dialog.activity.location}</dd></div>}
-            {dialog.activity.notes && <div><dt>Notes</dt><dd className="marketing-calendar-notes">{dialog.activity.notes}</dd></div>}
-          </dl>
-          <div className="marketing-calendar-actions">
+        {dialog.mode === 'view' && <>
+          <div className="marketing-calendar-detail-body">
+            <dl className="marketing-calendar-details">
+              <div>
+                <dt><Clock3 className="marketing-calendar-detail-icon" size={19} aria-hidden="true" /> Time</dt>
+                <dd>{activityTime(dialog.activity)}{dialog.activity.starts_at && <small>Philippine time</small>}</dd>
+              </div>
+              {dialog.activity.location && <div>
+                <dt><MapPin className="marketing-calendar-detail-icon" size={19} aria-hidden="true" /> Location or channel</dt>
+                <dd>{dialog.activity.location}</dd>
+              </div>}
+            </dl>
+            {dialog.activity.notes && <section className="marketing-calendar-detail-notes" aria-labelledby="marketing-calendar-notes-heading">
+              <h3 id="marketing-calendar-notes-heading">Notes</h3>
+              <p>{dialog.activity.notes}</p>
+            </section>}
+          </div>
+          {(agenda.length > 1 || dialog.activity.editable) && <footer className="marketing-calendar-actions marketing-calendar-detail-footer">
             {agenda.length > 1 && <button type="button" onClick={() => openDialog({ mode: 'day' })}>Day agenda</button>}
             {dialog.activity.editable && <>
-              <button type="button" onClick={() => openDialog({ mode: 'edit', activity: dialog.activity })}>Edit</button>
-              <button type="button" onClick={() => openDialog({ mode: 'remove', activity: dialog.activity })}>Remove</button>
+              <button type="button" className="marketing-calendar-detail-remove" onClick={() => openDialog({ mode: 'remove', activity: dialog.activity })}>
+                <Trash2 size={16} aria-hidden="true" /> Remove
+              </button>
+              <button type="button" className="marketing-calendar-primary" onClick={() => openDialog({ mode: 'edit', activity: dialog.activity })}>
+                <Pencil size={16} aria-hidden="true" /> Edit activity
+              </button>
             </>}
-          </div>
-        </div>}
+          </footer>}
+        </>}
         {dialog.mode === 'remove' && <div className="marketing-calendar-dialog-body">
           <p>Remove “{dialog.activity.title}” from the Marketing calendar?</p>
           <div className="marketing-calendar-actions">

@@ -7,8 +7,9 @@ export const REQUEST_STATUSES = {
   cancelled: { label: 'Cancelled', tone: 'cancelled' },
 } as const;
 
-export function requestStatus(status: string) {
+export function requestStatus(status: string, module?: string | null) {
+  if (status === 'awaiting_soa' && module === 'internet-soa') return { ...REQUEST_STATUSES.awaiting_soa, label: 'Awaiting PR' };
   return REQUEST_STATUSES[status as keyof typeof REQUEST_STATUSES] ?? { label: status.replaceAll('_', ' '), tone: 'unknown' };
 }
 
-export function requestStatusLabel(status: string) { return requestStatus(status).label; }
+export function requestStatusLabel(status: string, module?: string | null) { return requestStatus(status, module).label; }

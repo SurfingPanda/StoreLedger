@@ -34,6 +34,8 @@ class AuthController extends Controller
                 'memoLogo' => $page === 'marketing-document-create' ? 'data:image/png;base64,'.base64_encode(file_get_contents(public_path('marketing-dr-logo.png'))) : '',
                 'directoryModalSheet' => asset('front_end_image/Billing Modal UI Asset Sheet.png'),
                 'directoryDashboardSheet' => asset('front_end_image/Stores & Suppliers UI Asset Sheet.png'),
+                'directoryStorefront' => asset('front_end_image/eljin_bw_storefront_logo.png'),
+                'usersAccessIllustration' => asset('front_end_image/users-access-shield.png'),
                 'rentalIllustration' => asset('front_end_image/Financial Rental SOA Illustration.png'),
                 'electricityIllustration' => asset('front_end_image/Smart Energy Checklist Banner.png'),
                 'waterIllustration' => asset('front_end_image/Water SOA Faucet and Meter Waves.png'),
@@ -43,6 +45,7 @@ class AuthController extends Controller
             'email' => $page === 'reset-password' ? (string) $request->query('email', '') : '',
             'token' => $page === 'reset-password' ? (string) $request->route('token') : '',
             'user' => $request->user()?->only('name', 'email', 'role'),
+            'canCreateDirectoryEntries' => $page === 'directory' && $request->user()?->canCreateDirectoryEntries(),
             'urls' => [
                 'home' => route('home'),
                 'login' => route('login'),
@@ -151,7 +154,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email', 'max:254'],
-            'password' => ['required', 'confirmed', PasswordRule::min(12), 'max:128'],
+            'password' => ['required', 'confirmed', PasswordRule::min(8), 'max:128'],
         ]);
         $data['email'] = Str::lower(trim($data['email']));
         $data['is_active'] = true;

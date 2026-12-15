@@ -158,3 +158,26 @@
 .internet-soa-editor .request-upload-field input::file-selector-button { background: linear-gradient(#793ee5,#4b16b8); }
 .internet-soa-editor .request-upload-field + .request-upload-field { margin-top: 16px; }
 .internet-soa-editor .request-next-step { display: none; }
+
+.internet-soa-editor .internet-batch-header {
+  display: grid;
+  grid-template-columns: minmax(140px, 170px) minmax(0, 1fr);
+  gap: 12px;
+  max-width: 530px;
+  margin-top: 14px;
+}
+
+.internet-soa-editor .internet-pr-control { display: flex; align-items: center; gap: 8px; }
+.internet-soa-editor .internet-pr-control input { min-width: 0; }
+.internet-soa-editor .internet-pr-control button { flex: none; border-radius: 10px; }
+
+@media (max-width: 400px) {
+  .internet-soa-editor .internet-batch-header { grid-template-columns: 146px minmax(0, 1fr); gap: 8px; }
+  .internet-soa-editor .internet-batch-header input[type=month] { padding-inline: 8px; font-size: 14px; }
+  .internet-soa-editor .internet-pr-control button { padding-inline: 10px; }
+}
+
+@media (max-width: 360px) {
+  .internet-soa-editor .internet-batch-header { grid-template-columns: 1fr; }
+  .internet-soa-editor .internet-batch-header input[type=month] { max-width: 146px; }
+}

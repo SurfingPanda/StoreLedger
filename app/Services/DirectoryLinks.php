@@ -21,7 +21,7 @@ class DirectoryLinks
     }
 
     // Within the bill transaction, after the shared duplicate-detection lock.
-    public static function assign(Model $record): void
+    public static function assign(Model $record): ?StoreBillingAccount
     {
         if ($record->billing_account_id) {
             $account = StoreBillingAccount::with(['store', 'supplier'])->findOrFail($record->billing_account_id);
@@ -34,7 +34,7 @@ class DirectoryLinks
             $record->store_name = $account->store->name;
             $record->provider = $account->supplier->name;
             $record->account_number = $account->account_number;
-            return;
+            return $account;
         }
         // Compatibility for existing integrations: resolve names once, then retain IDs.
         if ($record->store_id) {
@@ -68,7 +68,10 @@ class DirectoryLinks
             }
             if (!$account->is_active) throw ValidationException::withMessages(['billing_account_id' => 'This billing account is inactive.']);
             $record->billing_account_id = $account->id;
+            return $account;
         }
+
+        return null;
     }
 
     public static function history(Model $record)

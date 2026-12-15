@@ -6,12 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class InternetSoa extends Model
 {
-    protected $hidden = ['attachment_path', 'purchase_request_path'];
+    use SoftDeletes;
 
-    protected $fillable = ['store_id', 'billing_account_id', 'provider', 'billing_period', 'store_name', 'due_date', 'amount'];
+    protected $hidden = ['attachment_path', 'purchase_request_path', 'deleted_at'];
+
+    protected $fillable = ['store_id', 'billing_account_id', 'provider', 'billing_period', 'store_name', 'due_date', 'amount', 'purchase_request_number'];
 
     public function store() { return $this->belongsTo(Store::class); }
     public function supplier() { return $this->belongsTo(Supplier::class); }
@@ -20,6 +23,11 @@ class InternetSoa extends Model
     public function payment(): HasOne
     {
         return $this->hasOne(InternetSoaPayment::class);
+    }
+
+    public function canBeDeleted(): bool
+    {
+        return in_array($this->status, ['awaiting_soa', 'awaiting_voucher', 'needs_revision', 'cancelled'], true);
     }
 
     public function creator(): BelongsTo

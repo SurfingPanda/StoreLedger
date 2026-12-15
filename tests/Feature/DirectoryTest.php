@@ -27,7 +27,7 @@ class DirectoryTest extends TestCase
         $store = new Store(['code' => $code, 'name' => 'BW Makati']); $store->name_key = DirectoryLinks::key($store->name); $store->save();
         $supplier = Supplier::first();
         if (!$supplier) { $supplier = new Supplier(['name' => 'Provider Inc']); $supplier->name_key = DirectoryLinks::key($supplier->name); $supplier->save(); }
-        $account = new StoreBillingAccount(['store_id' => $store->id, 'supplier_id' => $supplier->id, 'module' => $module, 'account_number' => $number, 'billing_cycle_months' => 3]);
+        $account = new StoreBillingAccount(['store_id' => $store->id, 'supplier_id' => $supplier->id, 'module' => $module, 'account_number' => $number, 'billing_cycle_months' => 3, 'amount' => $module === 'internet-soa' ? '1200.00' : null]);
         $account->identity_key = hash('sha256', $store->id.'|'.$supplier->id.'|'.$module.'|'.strtolower($number)); $account->save();
         return $account;
     }
@@ -35,13 +35,15 @@ class DirectoryTest extends TestCase
     {
         $payload = ['billing_account_id' => $account, 'billing_period' => $month, 'amount' => '1200', RequestModule::dateField($module) => '2026-12-15'];
         if ($module !== 'utak-pos') $payload['soa'] = UploadedFile::fake()->create('bill.pdf', 2, 'application/pdf');
+        if ($module === 'internet-soa') $payload['purchase_request'] = UploadedFile::fake()->create('purchase-request.pdf', 2, 'application/pdf');
         return $this->post('/'.$module.'/records', $payload, ['Accept' => 'application/json']);
     }
 
-    public function test_admin_manages_directory_and_other_roles_can_only_view(): void
+    public function test_admin_manages_directory_and_finance_can_only_view(): void
     {
         $this->getJson('/directory/records')->assertUnauthorized();
         $this->actingAs(User::factory()->create(['role' => 'finance']))->getJson('/directory/records')->assertOk();
+        $this->withoutVite()->get('/directory')->assertOk()->assertViewHas('appData', fn ($data) => !$data['canCreateDirectoryEntries']);
         $this->postJson('/directory/stores', [])->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $rso = User::factory()->create(['role' => 'rso']);
@@ -54,16 +56,39 @@ class DirectoryTest extends TestCase
         $this->postJson('/directory/suppliers', ['name' => ' PROVIDER ', 'is_active' => true])->assertUnprocessable();
         $supplier = Supplier::firstOrFail();
         $payload = ['store_id' => $store->id, 'supplier_id' => $supplier->id, 'module' => 'water', 'account_number' => '00123', 'billing_cycle_months' => 1, 'is_active' => true];
+        $this->postJson('/directory/accounts', array_replace($payload, ['account_number' => '123A']))
+            ->assertUnprocessable()->assertJsonValidationErrors('account_number');
         $this->postJson('/directory/accounts', $payload)->assertCreated();
         $this->postJson('/directory/accounts', $payload)->assertUnprocessable();
         $this->getJson('/directory/records')->assertJsonPath('stores.0.assigned_rso.name', $rso->name)->assertJsonPath('accounts.0.account_number', '00123');
-        $this->withoutVite()->get('/directory')->assertOk()->assertViewHas('appData', fn ($data) => $data['page'] === 'directory');
+        $this->get('/directory')->assertOk()->assertViewHas('appData', fn ($data) => $data['page'] === 'directory' && $data['canCreateDirectoryEntries']);
+    }
+
+    public function test_it_can_add_directory_entries_but_cannot_edit_them(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'it']));
+        $this->withoutVite()->get('/directory')->assertOk()
+            ->assertViewHas('appData', fn ($data) => $data['canCreateDirectoryEntries']);
+
+        $store = ['name' => 'IT store', 'ownership_type' => 'corporate_owned', 'is_active' => true];
+        $storeId = $this->postJson('/directory/stores', $store)->assertCreated()->json('record.id');
+        $supplier = ['name' => 'IT supplier', 'is_active' => true];
+        $supplierId = $this->postJson('/directory/suppliers', $supplier)->assertCreated()->json('record.id');
+        $account = [
+            'store_id' => $storeId, 'supplier_id' => $supplierId, 'module' => 'water',
+            'billing_cycle_months' => 1, 'is_active' => true,
+        ];
+        $accountId = $this->postJson('/directory/accounts', $account)->assertCreated()->json('record.id');
+
+        $this->postJson('/directory/stores/'.$storeId, $store)->assertForbidden();
+        $this->postJson('/directory/suppliers/'.$supplierId, $supplier)->assertForbidden();
+        $this->postJson('/directory/accounts/'.$accountId, $account)->assertForbidden();
     }
 
     public function test_billing_account_amount_is_saved_only_for_internet(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        $account = $this->account('internet-soa');
+        $account = $this->account('internet-soa', number: '001234');
         $url = '/directory/accounts/'.$account->id;
         $payload = $account->only(['store_id', 'supplier_id', 'module', 'account_number', 'billing_cycle_months', 'is_active']);
 
@@ -187,7 +212,7 @@ class DirectoryTest extends TestCase
         $account = $this->account($module);
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $this->bill($module, $account->id)->assertCreated();
-        $second = new StoreBillingAccount(['store_id' => $account->store_id, 'supplier_id' => $account->supplier_id, 'module' => $module, 'account_number' => '999', 'billing_cycle_months' => 1]);
+        $second = new StoreBillingAccount(['store_id' => $account->store_id, 'supplier_id' => $account->supplier_id, 'module' => $module, 'account_number' => '999', 'billing_cycle_months' => 1, 'amount' => $account->amount]);
         $second->identity_key = hash('sha256', 'second'); $second->save();
         $this->bill($module, $second->id)->assertCreated();
         $account->is_active = false; $account->save();
@@ -203,8 +228,13 @@ class DirectoryTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $this->bill('water', $account->id)->assertCreated();
         $payload = $account->only('store_id', 'supplier_id', 'module', 'account_number', 'billing_cycle_months', 'is_active');
-        $this->postJson('/directory/accounts/'.$account->id, array_replace($payload, ['module' => 'rental']))->assertUnprocessable();
-        $this->postJson('/directory/accounts/'.$account->id, array_replace($payload, ['account_number' => 'NEW-456']))->assertOk();
+        $url = '/directory/accounts/'.$account->id;
+        $this->postJson($url, array_replace($payload, ['module' => 'rental', 'account_number' => '456']))
+            ->assertUnprocessable()->assertJsonValidationErrors('store_id');
+        $this->postJson($url, array_replace($payload, ['account_number' => '123-456']))
+            ->assertUnprocessable()->assertJsonValidationErrors('account_number');
+        $this->postJson($url, array_replace($payload, ['account_number' => '0']))
+            ->assertOk()->assertJsonPath('record.account_number', '0');
         $this->assertSame('001-234', RequestModule::query('water')->first()->account_number);
         $this->bill('water', $account->id)->assertUnprocessable();
     }

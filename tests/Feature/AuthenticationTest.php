@@ -83,21 +83,21 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
         $token = Password::createToken($user);
-        $payload = ['email' => $user->email, 'token' => $token, 'password' => 'new-long-password', 'password_confirmation' => 'new-long-password'];
+        $payload = ['email' => $user->email, 'token' => $token, 'password' => 'Reset8Pw', 'password_confirmation' => 'Reset8Pw'];
         $this->postJson('/reset-password', $payload)->assertOk();
-        $this->assertTrue(Hash::check('new-long-password', $user->fresh()->password));
+        $this->assertTrue(Hash::check('Reset8Pw', $user->fresh()->password));
         $this->assertNotEmpty($user->fresh()->remember_token);
         $this->postJson('/reset-password', $payload)->assertUnprocessable()->assertJsonValidationErrors('email');
         $this->assertGuest();
     }
 
-    public function test_reset_requires_a_valid_token_and_a_confirmed_long_password(): void
+    public function test_reset_requires_a_valid_token_and_a_password_of_at_least_eight_characters(): void
     {
         $user = User::factory()->create();
         $originalHash = $user->password;
-        $this->postJson('/reset-password', ['email' => $user->email, 'token' => 'invalid', 'password' => 'new-long-password', 'password_confirmation' => 'new-long-password'])
+        $this->postJson('/reset-password', ['email' => $user->email, 'token' => 'invalid', 'password' => 'Reset8Pw', 'password_confirmation' => 'Reset8Pw'])
             ->assertUnprocessable()->assertJsonValidationErrors('email');
-        $this->postJson('/reset-password', ['email' => $user->email, 'token' => Password::createToken($user), 'password' => 'short', 'password_confirmation' => 'different'])
+        $this->postJson('/reset-password', ['email' => $user->email, 'token' => Password::createToken($user), 'password' => 'Short77', 'password_confirmation' => 'Short77'])
             ->assertUnprocessable()->assertJsonValidationErrors('password');
         $this->assertSame($originalHash, $user->fresh()->password);
     }
@@ -107,11 +107,11 @@ class AuthenticationTest extends TestCase
         $this->artisan('app:create-user')
             ->expectsQuestion('Full name', 'Workspace Admin')
             ->expectsQuestion('Email address', 'ADMIN@example.com')
-            ->expectsQuestion('Password (at least 12 characters)', 'a-secure-test-password')
-            ->expectsQuestion('Confirm password', 'a-secure-test-password')
+            ->expectsQuestion('Password (at least 8 characters)', 'Test8Pwd')
+            ->expectsQuestion('Confirm password', 'Test8Pwd')
             ->expectsOutput('Account created. You can now sign in.')
             ->assertSuccessful();
         $user = User::where('email', 'admin@example.com')->firstOrFail();
-        $this->assertTrue(Hash::check('a-secure-test-password', $user->password));
+        $this->assertTrue(Hash::check('Test8Pwd', $user->password));
     }
 }

@@ -16,7 +16,7 @@ export type MarketingActivity = {
 };
 
 export type AppData = {
-  assets: { mascot: string; logo: string; memoLogo: string; directoryModalSheet: string; directoryDashboardSheet: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
+  assets: { mascot: string; logo: string; memoLogo: string; directoryModalSheet: string; directoryDashboardSheet: string; directoryStorefront: string; usersAccessIllustration: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
   page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'marketing-calendar' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
   marketingDocument?: { id: number; title: string; content: string; revision: string; updated_at: string } | null;
   marketingCalendar?: { month: string; today: string; activities: MarketingActivity[]; activityTypes: string[] };
@@ -25,9 +25,12 @@ export type AppData = {
   barcodeCategories?: Record<string, string>;
   marketingStarterPassword?: string;
   memoRegistry?: {
-    data: RegistryMemo[]; current_page: number; last_page: number; total: number;
-    from: number | null; to: number | null; per_page: number;
-    prev_page_url: string | null; next_page_url: string | null;
+    data: SavedMemo[];
+    from: number | null;
+    to: number | null;
+    total: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
   };
   memoSearch?: string;
   memoSort?: 'updated' | 'oldest' | 'title';
@@ -37,6 +40,7 @@ export type AppData = {
   loggedOut?: boolean;
   token: string;
   user: { name: string; email: string; role: string } | null;
+  canCreateDirectoryEntries: boolean;
   urls: Record<'home' | 'login' | 'logout' | 'marketingDashboard' | 'marketingCalendar' | 'marketingActivities' | 'marketingBarcodes' | 'marketingCreate' | 'marketingSave' | 'marketingPdf' | 'forgotPassword' | 'sendResetLink' | 'resetPassword' | 'dashboard' | 'dashboardRecords' | 'dashboardActivity' | 'inbox' | 'pos' | 'posRecords' | 'internetSoa' | 'internetSoaRecords' | 'electricity' | 'electricityRecords' | 'rental' | 'rentalRecords' | 'water' | 'waterRecords' | 'settings' | 'notificationSettings' | 'users' | 'userRecords' | 'directory' | 'directoryRecords' | 'automationHealth' | 'automationHealthRecords' | 'securityAudit' | 'securityAuditRecords', string>;
 };
 

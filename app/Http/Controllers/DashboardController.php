@@ -23,6 +23,7 @@ class DashboardController extends Controller
             $query = DB::table($table.' as r')->leftJoin($payments.' as p', 'p.'.$foreign, '=', 'r.id')
                 ->select(['r.id', 'r.store_name', 'r.amount', 'r.status', 'r.created_at', 'r.voucher_action_at'])
                 ->selectRaw('r.'.$date.' as due_date, p.created_at as paid_at');
+            if ($module === 'internet-soa') $query->whereNull('r.deleted_at');
             if ($module) $query->selectRaw('? as module', [$module]);
             else $query->addSelect('r.module')->whereIn('r.module', ['water', 'electricity', 'rental']);
             $union = $union ? $union->unionAll($query) : $query;
