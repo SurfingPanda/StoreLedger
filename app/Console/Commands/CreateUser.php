@@ -19,7 +19,7 @@ class CreateUser extends Command
         $data = [
             'name' => trim((string) $this->ask('Full name')),
             'email' => Str::lower(trim((string) $this->ask('Email address'))),
-            'password' => $this->secret('Password (at least 12 characters)'),
+            'password' => $this->secret('Password (at least 8 characters)'),
             'role' => $this->option('role'),
         ];
         $data['password_confirmation'] = $this->secret('Confirm password');
@@ -27,7 +27,7 @@ class CreateUser extends Command
             'role' => ['required', Rule::in(User::ROLES)],
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:254', 'unique:users'],
-            'password' => ['required', 'confirmed', Password::min(12), 'max:128'],
+            'password' => ['required', 'confirmed', Password::min(8), 'max:128'],
         ]);
         if ($validator->fails()) {
             foreach ($validator->errors()->all() as $error) $this->error($error);

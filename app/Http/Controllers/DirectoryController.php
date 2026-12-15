@@ -32,7 +32,8 @@ class DirectoryController extends Controller
 
     public function save(Request $request, string $kind, ?int $id = null)
     {
-        abort_unless($request->user()->role === 'admin', 403);
+        $user = $request->user();
+        abort_unless($id === null ? $user->canCreateDirectoryEntries() : $user->role === 'admin', 403);
         $class = match ($kind) { 'stores' => Store::class, 'suppliers' => Supplier::class, 'accounts' => StoreBillingAccount::class, default => abort(404) };
         $rules = match ($kind) {
             'stores' => ['code' => ['sometimes', 'string', 'max:50', 'regex:/^[A-Za-z0-9_-]+$/'],

@@ -27,10 +27,10 @@ function PasswordInput({ id, label, confirm = false, invalid, error, reset = fal
     <label htmlFor={id}>{label}</label>
     <div className="input-wrap">
       <LockKeyhole className="input-icon" size={17} strokeWidth={1.5} />
-      <Input id={id} name={confirm ? 'password_confirmation' : 'password'} type={visible ? 'text' : 'password'} autoComplete={reset ? 'new-password' : 'current-password'} placeholder={reset ? (confirm ? 'Enter your password again' : 'Create a new password') : 'Enter your password'} required minLength={reset ? 12 : undefined} maxLength={reset ? 128 : 1024} aria-invalid={invalid || undefined} aria-describedby={error ? `${id}-error` : capsLock ? `${id}-caps` : reset && !confirm ? `${id}-hint` : undefined} className="pl-11 pr-12" onKeyUp={e => setCapsLock(e.getModifierState('CapsLock'))} onKeyDown={e => setCapsLock(e.getModifierState('CapsLock'))} onBlur={() => setCapsLock(false)} />
+      <Input id={id} name={confirm ? 'password_confirmation' : 'password'} type={visible ? 'text' : 'password'} autoComplete={reset ? 'new-password' : 'current-password'} placeholder={reset ? (confirm ? 'Enter your password again' : 'Create a new password') : 'Enter your password'} required minLength={reset ? 8 : undefined} maxLength={reset ? 128 : 1024} aria-invalid={invalid || undefined} aria-describedby={error ? `${id}-error` : capsLock ? `${id}-caps` : reset && !confirm ? `${id}-hint` : undefined} className="pl-11 pr-12" onKeyUp={e => setCapsLock(e.getModifierState('CapsLock'))} onKeyDown={e => setCapsLock(e.getModifierState('CapsLock'))} onBlur={() => setCapsLock(false)} />
       <button type="button" className="password-toggle" onClick={() => setVisible(!visible)} aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} aria-pressed={visible}>{visible ? <EyeOff size={17} strokeWidth={1.5} /> : <Eye size={17} strokeWidth={1.5} />}</button>
     </div>
-    {error ? <p className="field-error" id={`${id}-error`} role="alert">{error}</p> : capsLock ? <p className="field-hint" id={`${id}-caps`}>Caps lock is on.</p> : reset && !confirm ? <p className="field-hint" id={`${id}-hint`}>Use at least 12 characters.</p> : null}
+    {error ? <p className="field-error" id={`${id}-error`} role="alert">{error}</p> : capsLock ? <p className="field-hint" id={`${id}-caps`}>Caps lock is on.</p> : reset && !confirm ? <p className="field-hint" id={`${id}-hint`}>Use at least 8 characters.</p> : null}
   </div>;
 }
 

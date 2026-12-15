@@ -57,6 +57,14 @@
   content: '';
 }
 
+.directory-hero-actions {
+  display: flex;
+  width: 226px;
+  flex: none;
+  justify-content: center;
+  margin-left: 407px;
+}
+
 .directory-hero-art {
   position: absolute;
   right: 285px;
@@ -316,12 +324,15 @@
 .admin-shell .directory-register .table-footer .pos-pagination > button { border-color: var(--directory-border); background: #fafaff; color: var(--directory-accent); }
 
 @container (max-width: 1060px) {
-  .directory-hero-art { height: 85%; right: 190px; }
+  .directory-hero-actions { width: 176px; margin-left: 334px; }
+  .directory-hero-art { height: 85%; right: 222px; }
 }
 
-@container (max-width: 860px) {
+@container (max-width: 930px) {
   .directory-hero-art { display: none; }
   .directory-hero::after { background: #21115a70; }
+  .directory-hero-actions { width: auto; margin-left: 0; }
+  .directory-hero-actions:not(:has(.directory-add)) { display: none; }
 }
 
 @container (max-width: 600px) {

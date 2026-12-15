@@ -59,7 +59,7 @@ class UserManagementController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'], 'email' => ['required', 'email:rfc', 'max:254', Rule::unique('users')],
             'role' => ['required', Rule::in(User::ROLES)],
-            'password' => ['required', 'string', 'confirmed', 'max:128', ...($usesMarketingStarter ? [] : [Password::min(12)])],
+            'password' => ['required', 'string', 'confirmed', 'max:128', ...($usesMarketingStarter ? [] : [Password::min(8)])],
         ]);
         $user = new User(collect($data)->only(['name', 'email', 'password'])->all());
         $user->role = $data['role']; $user->is_active = true; DB::transaction(fn () => $user->save());
@@ -86,7 +86,7 @@ class UserManagementController extends Controller
     public function password(Request $request, User $user): JsonResponse
     {
         $this->authorizeAdmin($request);
-        $data = $request->validate(['password' => ['required', 'confirmed', Password::min(12), 'max:128']]);
+        $data = $request->validate(['password' => ['required', 'confirmed', Password::min(8), 'max:128']]);
         return $this->change($request, $user, ['password' => $data['password']], 'Password reset. Existing sessions were signed out.');
     }
 

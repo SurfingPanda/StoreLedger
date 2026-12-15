@@ -38,10 +38,11 @@ class DirectoryTest extends TestCase
         return $this->post('/'.$module.'/records', $payload, ['Accept' => 'application/json']);
     }
 
-    public function test_admin_manages_directory_and_other_roles_can_only_view(): void
+    public function test_admin_manages_directory_and_finance_can_only_view(): void
     {
         $this->getJson('/directory/records')->assertUnauthorized();
         $this->actingAs(User::factory()->create(['role' => 'finance']))->getJson('/directory/records')->assertOk();
+        $this->withoutVite()->get('/directory')->assertOk()->assertViewHas('appData', fn ($data) => !$data['canCreateDirectoryEntries']);
         $this->postJson('/directory/stores', [])->assertForbidden();
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $rso = User::factory()->create(['role' => 'rso']);
@@ -57,7 +58,28 @@ class DirectoryTest extends TestCase
         $this->postJson('/directory/accounts', $payload)->assertCreated();
         $this->postJson('/directory/accounts', $payload)->assertUnprocessable();
         $this->getJson('/directory/records')->assertJsonPath('stores.0.assigned_rso.name', $rso->name)->assertJsonPath('accounts.0.account_number', '00123');
-        $this->withoutVite()->get('/directory')->assertOk()->assertViewHas('appData', fn ($data) => $data['page'] === 'directory');
+        $this->get('/directory')->assertOk()->assertViewHas('appData', fn ($data) => $data['page'] === 'directory' && $data['canCreateDirectoryEntries']);
+    }
+
+    public function test_it_can_add_directory_entries_but_cannot_edit_them(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'it']));
+        $this->withoutVite()->get('/directory')->assertOk()
+            ->assertViewHas('appData', fn ($data) => $data['canCreateDirectoryEntries']);
+
+        $store = ['name' => 'IT store', 'ownership_type' => 'corporate_owned', 'is_active' => true];
+        $storeId = $this->postJson('/directory/stores', $store)->assertCreated()->json('record.id');
+        $supplier = ['name' => 'IT supplier', 'is_active' => true];
+        $supplierId = $this->postJson('/directory/suppliers', $supplier)->assertCreated()->json('record.id');
+        $account = [
+            'store_id' => $storeId, 'supplier_id' => $supplierId, 'module' => 'water',
+            'billing_cycle_months' => 1, 'is_active' => true,
+        ];
+        $accountId = $this->postJson('/directory/accounts', $account)->assertCreated()->json('record.id');
+
+        $this->postJson('/directory/stores/'.$storeId, $store)->assertForbidden();
+        $this->postJson('/directory/suppliers/'.$supplierId, $supplier)->assertForbidden();
+        $this->postJson('/directory/accounts/'.$accountId, $account)->assertForbidden();
     }
 
     public function test_billing_account_amount_is_saved_only_for_internet(): void

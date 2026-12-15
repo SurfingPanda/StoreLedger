@@ -38,6 +38,11 @@ class User extends Authenticatable
         'session_version',
     ];
 
+    public function canCreateDirectoryEntries(): bool
+    {
+        return in_array($this->role, ['admin', 'it'], true);
+    }
+
     /**
      * Get the attributes that should be cast.
      *

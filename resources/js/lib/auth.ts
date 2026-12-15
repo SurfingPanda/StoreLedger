@@ -35,6 +35,7 @@ export type AppData = {
   loggedOut?: boolean;
   token: string;
   user: { name: string; email: string; role: string } | null;
+  canCreateDirectoryEntries: boolean;
   urls: Record<'home' | 'login' | 'logout' | 'marketingDashboard' | 'marketingCalendar' | 'marketingActivities' | 'marketingBarcodes' | 'marketingCreate' | 'marketingSave' | 'marketingPdf' | 'forgotPassword' | 'sendResetLink' | 'resetPassword' | 'dashboard' | 'dashboardRecords' | 'dashboardActivity' | 'inbox' | 'pos' | 'posRecords' | 'internetSoa' | 'internetSoaRecords' | 'electricity' | 'electricityRecords' | 'rental' | 'rentalRecords' | 'water' | 'waterRecords' | 'settings' | 'notificationSettings' | 'users' | 'userRecords' | 'directory' | 'directoryRecords' | 'automationHealth' | 'automationHealthRecords' | 'securityAudit' | 'securityAuditRecords', string>;
 };
 
