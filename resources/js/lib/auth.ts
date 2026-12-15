@@ -4,6 +4,7 @@ export type AppData = {
   marketingDocument?: { id: number; title: string; content: string; revision: string; updated_at: string } | null;
   memoRegistry?: { data: { id: number; title: string; updated_at: string }[]; prev_page_url: string | null; next_page_url: string | null };
   memoSearch?: string;
+  marketingStarterPassword?: string;
   renewalId?: number;
   email: string;
   loggedOut?: boolean;

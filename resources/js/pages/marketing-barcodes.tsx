@@ -2,10 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Barcode, Download, Plus, Printer, RotateCw, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { post, type AppData } from '@/lib/auth';
+import { post } from '@/lib/auth';
 import '../../css/marketing-barcodes.css';
 
 type ProductCategory = 'bw' | 'asset';
+type BarcodePageData = {
+  urls: { marketingBarcodes: string };
+  barcodePrefixes: Record<ProductCategory, string>;
+  barcodeCategories: Record<string, string>;
+};
 type ProductRow = { key: number; category: ProductCategory; barcode_value: string; product_id: string; label: string };
 type BarcodeRecord = { id: number; barcode_value: string; product_id: string; label: string | null; category: string };
 type Registry = { data: BarcodeRecord[]; last_page: number; total: number; summary: { barcodes: number; categories: number; products: number } };
@@ -28,10 +33,10 @@ function BarcodePreview({ value }: { value: string }) {
   return <div className="barcode-preview-image" hidden={!value}><svg ref={element} aria-hidden="true" /></div>;
 }
 
-export default function MarketingBarcodes({ data }: { data: AppData }) {
+export default function MarketingBarcodes({ data }: { data: BarcodePageData }) {
   const base = data.urls.marketingBarcodes;
-  const prefixes = data.barcodePrefixes!;
-  const categories = data.barcodeCategories!;
+  const prefixes = data.barcodePrefixes;
+  const categories = data.barcodeCategories;
   const nextRow = useRef(1);
   const [rows, setRows] = useState<ProductRow[]>(() => [newRow(0)]);
   const [formError, setFormError] = useState('');
