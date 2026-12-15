@@ -23,7 +23,6 @@ export type AppData = {
   marketingStarterPassword?: string;
   memoRegistry?: { data: SavedMemo[]; prev_page_url: string | null; next_page_url: string | null };
   memoSearch?: string;
-  marketingStarterPassword?: string;
   renewalId?: number;
   email: string;
   loggedOut?: boolean;
