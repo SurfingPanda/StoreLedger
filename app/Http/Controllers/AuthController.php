@@ -47,6 +47,10 @@ class AuthController extends Controller
                 'home' => route('home'),
                 'login' => route('login'),
                 'logout' => route('logout'),
+                'marketingDashboard' => route('marketing.workspace'),
+                'marketingCalendar' => route('marketing.calendar'),
+                'marketingActivities' => route('marketing.activities.store'),
+                'marketingBarcodes' => route('marketing.barcodes'),
                 'marketingCreate' => route('marketing.memo.create', ['fresh' => 1]),
                 'marketingSave' => route('marketing.documents.store'),
                 'marketingPdf' => route('marketing.documents.pdf'),
@@ -113,7 +117,7 @@ class AuthController extends Controller
         $intended = $request->session()->pull('url.intended');
         $role = $request->user()->role;
         $redirect = match ($role) {
-            User::MARKETING_ROLE => route('marketing.memo.create'),
+            User::MARKETING_ROLE => route('marketing.workspace'),
             'accounting', 'finance' => $intended ?? route('utak-pos'),
             default => $intended ?? route('dashboard'),
         };

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\MarketingDocument;
 use App\Models\MarketingMemo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,15 +16,18 @@ class MarketingMemosTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_marketing_signs_in_to_memos_and_operations_routes_are_forbidden(): void
+    public function test_marketing_signs_in_to_its_dashboard_and_operations_routes_are_forbidden(): void
     {
         $user = User::factory()->create(['role' => User::MARKETING_ROLE, 'password' => 'known-password']);
 
         $this->get('/dashboard')->assertRedirect('/login');
         $this->postJson('/login', ['email' => $user->email, 'password' => 'known-password'])
-            ->assertOk()->assertJsonPath('redirect', route('marketing.memos'));
-        $this->get('/login')->assertRedirect(route('marketing.memos'));
-        $this->withoutVite()->get('/marketing/memos')->assertOk()->assertSee('Marketing memos');
+            ->assertOk()->assertJsonPath('redirect', route('marketing.workspace'));
+        $this->get('/login')->assertRedirect(route('marketing.workspace'));
+        $this->withoutVite()->get('/marketing')->assertOk()
+            ->assertViewHas('appData.marketingDashboard', fn ($dashboard) =>
+                $dashboard['savedCount'] === 0 && $dashboard['recentMemos']->isEmpty()
+            );
 
         foreach (['/dashboard', '/dashboard/records', '/directory/records', '/notifications', '/settings/notifications', '/users', '/water/records/999/details', '/internet-soa/999/attachment'] as $path) {
             $this->getJson($path)->assertForbidden();
@@ -31,6 +35,26 @@ class MarketingMemosTest extends TestCase
         $this->postJson('/utak-pos/records', [])->assertForbidden();
         $this->postJson('/logout')->assertOk();
         $this->assertGuest();
+    }
+
+    public function test_marketing_dashboard_shows_only_the_signed_in_users_saved_memos(): void
+    {
+        $this->freezeTime();
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $other = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $old = MarketingDocument::create(['user_id' => $author->id, 'title' => 'Older memo', 'content' => '<p>Old</p>']);
+        $old->forceFill(['updated_at' => now()->startOfMonth()->subDay()])->save();
+        $recent = MarketingDocument::create(['user_id' => $author->id, 'title' => 'Recent memo', 'content' => '<p>New</p>']);
+        MarketingDocument::create(['user_id' => $other->id, 'title' => 'Private memo', 'content' => '<p>Private</p>']);
+
+        $this->get('/marketing')->assertRedirect('/login');
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/marketing')->assertForbidden();
+        $this->actingAs($author)->withoutVite()->get('/marketing')->assertOk()
+            ->assertViewHas('appData.marketingDashboard', fn ($dashboard) =>
+                $dashboard['savedCount'] === 2
+                && $dashboard['updatedThisMonth'] === 1
+                && $dashboard['recentMemos']->modelKeys() === [$recent->id, $old->id]
+            )->assertDontSee('Private memo');
     }
 
     public function test_marketing_can_edit_its_own_profile_and_password(): void

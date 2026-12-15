@@ -18,6 +18,22 @@ class MarketingDocumentController extends Controller
     private const TAGS = ['div', 'p', 'br', 'hr', 'h1', 'h2', 'h3', 'blockquote', 'table', 'colgroup', 'col', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'ul', 'ol', 'li', 'strong', 'b', 'em', 'i', 'u', 's', 'span', 'font', 'img', 'a', 'sub', 'sup'];
     private const FONTS = ['Arial', 'Calibri', 'Georgia', 'Times New Roman', 'Verdana', 'Tahoma', 'serif', 'sans-serif'];
 
+    public function dashboard(Request $request, AuthController $auth)
+    {
+        $owned = MarketingDocument::where('user_id', $request->user()->id);
+        $month = now()->startOfMonth();
+
+        return $auth->page($request, 'marketing-workspace', [
+            'marketingDashboard' => [
+                'savedCount' => (clone $owned)->count(),
+                'updatedThisMonth' => (clone $owned)->where('updated_at', '>=', $month)
+                    ->where('updated_at', '<', $month->copy()->addMonth())->count(),
+                'recentMemos' => $owned->latest('updated_at')->orderByDesc('id')
+                    ->limit(5)->get(['id', 'title', 'updated_at']),
+            ],
+        ]);
+    }
+
     public function create(Request $request, AuthController $auth)
     {
         $owned = MarketingDocument::where('user_id', $request->user()->id);

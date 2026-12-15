@@ -8,6 +8,7 @@ use App\Http\Controllers\BillingSoaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\MarketingBarcodeController;
+use App\Http\Controllers\MarketingActivityController;
 use App\Http\Controllers\MarketingDocumentController;
 use App\Http\Controllers\MarketingMemoController;
 use App\Http\Controllers\DirectoryController;
@@ -37,7 +38,11 @@ Route::middleware(['auth', 'active'])->group(function () {
 });
 
 Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () {
-    Route::get('/marketing', fn () => redirect()->route('marketing.memo.create'))->name('marketing.workspace');
+    Route::get('/marketing', [MarketingDocumentController::class, 'dashboard'])->name('marketing.workspace');
+    Route::get('/marketing/calendar', [MarketingActivityController::class, 'index'])->name('marketing.calendar');
+    Route::post('/marketing/calendar/activities', [MarketingActivityController::class, 'store'])->name('marketing.activities.store');
+    Route::put('/marketing/calendar/activities/{activity}', [MarketingActivityController::class, 'update'])->whereNumber('activity')->name('marketing.activities.update');
+    Route::delete('/marketing/calendar/activities/{activity}', [MarketingActivityController::class, 'destroy'])->whereNumber('activity')->name('marketing.activities.destroy');
     Route::get('/marketing/documents/new', [MarketingDocumentController::class, 'create'])->name('marketing.memo.create');
     Route::post('/marketing/documents', [MarketingDocumentController::class, 'store'])->name('marketing.documents.store');
     Route::post('/marketing/documents/{document}', [MarketingDocumentController::class, 'update'])->whereNumber('document')->name('marketing.documents.update');
