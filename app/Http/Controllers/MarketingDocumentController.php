@@ -145,11 +145,19 @@ class MarketingDocumentController extends Controller
         return response()->json($this->saveResult($copy), 201);
     }
 
+    public function publish(Request $request, MarketingDocument $document): JsonResponse
+    {
+        abort_unless($document->user_id === $request->user()->id, 404);
+        $document->update(['status' => 'published']);
+
+        return response()->json($this->saveResult($document));
+    }
+
     public function updateDetails(Request $request, MarketingDocument $document): JsonResponse
     {
         abort_unless($document->user_id === $request->user()->id, 404);
         $data = $request->validate([
-            'status' => ['required', 'string', Rule::in(array_keys(MarketingDocument::STATUSES))],
+            'status' => ['sometimes', 'required', 'string', Rule::in(array_keys(MarketingDocument::STATUSES))],
             'tags' => ['present', 'array', 'max:10'],
             'tags.*' => ['required', 'string', 'max:32', 'not_regex:/,/'],
         ]);

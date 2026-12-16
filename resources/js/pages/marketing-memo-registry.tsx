@@ -1,12 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, FolderOpen, Laptop, Pencil, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Tags, Copy, Ellipsis, FileText, FolderOpen, Laptop, Pencil, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { post, RequestError, type AppData, type MemoStatus, type RegistryMemo } from '@/lib/auth';
+import { post, RequestError, type AppData, type RegistryMemo } from '@/lib/auth';
 import '../../css/marketing-memo-registry.css';
 
 const updatedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const updatedTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-type EditAction = 'rename' | 'details';
+
+type MemoAction = 'rename' | 'details' | 'publish';
+const dialogTitles = { rename: 'Rename memo', details: 'Edit tags', publish: 'Publish memo' };
+const submitLabels = { rename: 'Save name', details: 'Save tags', publish: 'Approve' };
 
 export function memoUrl(data: AppData, query: Record<string, string>) {
   const url = new URL(data.urls.marketingCreate, window.location.href);
@@ -38,11 +41,9 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
     return entries;
   });
   const [showDrafts, setShowDrafts] = useState(false);
-  const [editing, setEditing] = useState<{ id: number; action: EditAction } | null>(null);
+  const [editing, setEditing] = useState<{ memo: RegistryMemo; action: MemoAction } | null>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const [title, setTitle] = useState('');
-  const [status, setStatus] = useState<MemoStatus>('draft');
-  const [tags, setTags] = useState('');
+  const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const registryQuery = { registry: '1', q: data.memoSearch ?? '', status: statusFilter, sort, per_page: String(registry.per_page) };
@@ -53,22 +54,28 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
   const pages = [...new Set([1, page - 1, page, page + 1, registry.last_page])]
     .filter(number => number >= 1 && number <= registry.last_page).sort((a, b) => a - b);
 
-  function editMemo(memo: RegistryMemo, action: EditAction, trigger: HTMLButtonElement) {
-    editButton.current = trigger;
+  function openDialog(memo: RegistryMemo, action: MemoAction, button: HTMLButtonElement) {
+    const menu = button.closest<HTMLElement>('.memo-action-menu');
+    editButton.current = menu ? menu.previousElementSibling as HTMLButtonElement : button;
+    menu?.hidePopover();
     setError('');
-    setTitle(memo.title);
-    setStatus(memo.status);
-    setTags((memo.tags ?? []).join(', '));
-    setEditing({ id: memo.id, action });
+    setValue(action === 'details' ? (memo.tags ?? []).join(', ') : memo.title);
+    setEditing({ memo, action });
   }
 
-  async function change(id: number, action: EditAction | 'duplicate') {
+  function closeDialog() {
+    if (busy) return;
+    setEditing(null);
+    setError('');
+  }
+
+  async function change(id: number, action: MemoAction | 'duplicate') {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      const fields = action === 'rename' ? { title: title.trim() }
-        : action === 'details' ? { status, tags: tags.split(',').map(tag => tag.trim()).filter(Boolean) } : {};
+      const fields = action === 'rename' ? { title: value.trim() }
+        : action === 'details' ? { tags: value.split(',').map(tag => tag.trim()).filter(Boolean) } : {};
       const result = await post<{ document_id: number }>(`${data.urls.marketingSave}/${id}/${action}`, fields);
       if (action === 'duplicate') window.location.assign(memoUrl(data, { memo: String(result.document_id) }));
       else window.location.reload();
@@ -171,12 +178,29 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
                   <span className="memo-registry-avatar" aria-hidden="true">{initials}</span><span>{author}</span>
                 </span></td>
                 <td role="cell" className="memo-registry-action-cell"><div className="memo-registry-actions">
-                  <button type="button" title="Rename" aria-label={`Rename ${memo.title}`} aria-haspopup="dialog" disabled={busy}
-                    onClick={event => editMemo(memo, 'rename', event.currentTarget)}><Pencil size={16} aria-hidden="true" /></button>
-                  <button type="button" title="Duplicate" aria-label={`Duplicate ${memo.title}`} disabled={busy}
-                    onClick={() => void change(memo.id, 'duplicate')}><Copy size={16} aria-hidden="true" /></button>
-                  <button type="button" title="Edit status and tags" aria-label={`Edit status and tags for ${memo.title}`} aria-haspopup="dialog" disabled={busy}
-                    onClick={event => editMemo(memo, 'details', event.currentTarget)}><SlidersHorizontal size={16} aria-hidden="true" /></button>
+                  {memo.status !== 'published' && <button type="button" className="memo-publish" disabled={busy}
+                    aria-label={`Publish ${memo.title}`} aria-haspopup="dialog" onClick={event => openDialog(memo, 'publish', event.currentTarget)}>
+                    Publish
+                  </button>}
+                  <button type="button" title="More actions" aria-label={`More actions for ${memo.title}`}
+                    popoverTarget={`memo-actions-${memo.id}`} disabled={busy}><Ellipsis size={18} aria-hidden="true" /></button>
+                  <div popover="auto" id={`memo-actions-${memo.id}`} className="memo-action-menu"
+                    onBeforeToggle={event => {
+                      if (event.newState !== 'open') return;
+                      const menu = event.currentTarget;
+                      const rect = menu.previousElementSibling!.getBoundingClientRect();
+                      menu.style.right = Math.max(4, window.innerWidth - rect.right) + 'px';
+                      menu.style.top = (rect.bottom + 140 <= window.innerHeight ? rect.bottom + 4 : Math.max(4, rect.top - 136)) + 'px';
+                    }}>
+                    <button type="button" aria-haspopup="dialog" disabled={busy}
+                      onClick={event => openDialog(memo, 'rename', event.currentTarget)}><Pencil size={15} aria-hidden="true" />Rename</button>
+                    <button type="button" aria-haspopup="dialog" disabled={busy}
+                      onClick={event => openDialog(memo, 'details', event.currentTarget)}><Tags size={15} aria-hidden="true" />Edit tags</button>
+                    <button type="button" disabled={busy} onClick={event => {
+                      event.currentTarget.parentElement!.hidePopover();
+                      void change(memo.id, 'duplicate');
+                    }}><Copy size={15} aria-hidden="true" />Duplicate</button>
+                  </div>
                 </div></td>
               </tr>)}
             </tbody>
@@ -207,26 +231,25 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
       </>}
     </div>
 
-    <Dialog open={editing !== null} onOpenChange={open => { if (!open && !busy) setEditing(null); }}>
+    <Dialog open={editing !== null} onOpenChange={open => { if (!open) closeDialog(); }}>
       {editing && <DialogContent className="memo-registry-edit" showClose={false} aria-describedby={undefined}
         onCloseAutoFocus={event => { event.preventDefault(); editButton.current?.focus(); }}
         onEscapeKeyDown={event => { if (busy) event.preventDefault(); }} onInteractOutside={event => { if (busy) event.preventDefault(); }}>
-        <DialogTitle>{editing.action === 'rename' ? 'Rename memo' : 'Edit memo details'}</DialogTitle>
-        <form onSubmit={event => { event.preventDefault(); void change(editing.id, editing.action); }}>
-          {editing.action === 'rename'
-            ? <label>Title<input autoFocus value={title} onChange={event => setTitle(event.target.value)} required maxLength={255} /></label>
-            : <>
-              <label>Status<select autoFocus value={status} onChange={event => setStatus(event.target.value as MemoStatus)}>
-                {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select></label>
-              <label>Tags<input value={tags} onChange={event => setTags(event.target.value)} maxLength={340} aria-describedby="memo-tags-hint" /></label>
-              <p id="memo-tags-hint" className="memo-registry-field-hint">Separate up to 10 tags with commas.</p>
-            </>}
+        <DialogTitle>{dialogTitles[editing.action]}</DialogTitle>
+        <form onSubmit={event => { event.preventDefault(); void change(editing.memo.id, editing.action); }}>
+          {editing.action === 'publish' && <p>Are you sure you want to publish “{editing.memo.title}”?</p>}
+          {editing.action === 'rename' && <label>Title<input autoFocus value={value} onChange={event => setValue(event.target.value)} required maxLength={255} /></label>}
+          {editing.action === 'details' && <>
+            <label>Tags<input autoFocus value={value} onChange={event => setValue(event.target.value)} maxLength={340} aria-describedby="memo-tags-hint" /></label>
+            <p id="memo-tags-hint" className="memo-registry-field-hint">Separate up to 10 tags with commas.</p>
+          </>}
           {error && <p className="memo-registry-error" role="alert">{error}</p>}
           <div className="memo-registry-actions">
-            <button className="memo-appbar-button" type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
-            <button className="memo-save-button" type="submit" disabled={busy || (editing.action === 'rename' && !title.trim())}>
-              {busy ? 'Saving…' : editing.action === 'rename' ? 'Save name' : 'Save details'}
+            <button className="memo-appbar-button" type="button" disabled={busy} onClick={closeDialog}>
+              {editing.action === 'publish' ? 'Decline' : 'Cancel'}
+            </button>
+            <button className="memo-save-button" type="submit" disabled={busy || (editing.action === 'rename' && !value.trim())}>
+              {busy ? 'Saving…' : submitLabels[editing.action]}
             </button>
           </div>
         </form>

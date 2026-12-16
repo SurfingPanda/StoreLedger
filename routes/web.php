@@ -48,6 +48,7 @@ Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () 
     Route::post('/marketing/documents/{document}', [MarketingDocumentController::class, 'update'])->whereNumber('document')->name('marketing.documents.update');
     Route::post('/marketing/documents/{document}/rename', [MarketingDocumentController::class, 'rename'])->whereNumber('document')->name('marketing.documents.rename');
     Route::post('/marketing/documents/{document}/duplicate', [MarketingDocumentController::class, 'duplicate'])->whereNumber('document')->name('marketing.documents.duplicate');
+    Route::post('/marketing/documents/{document}/publish', [MarketingDocumentController::class, 'publish'])->whereNumber('document')->name('marketing.documents.publish');
     Route::post('/marketing/documents/{document}/details', [MarketingDocumentController::class, 'updateDetails'])->whereNumber('document')->name('marketing.documents.details');
     Route::post('/marketing/documents/pdf', [MarketingDocumentController::class, 'pdf'])->name('marketing.documents.pdf');
 

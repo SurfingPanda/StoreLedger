@@ -118,6 +118,23 @@ class MarketingMemosTest extends TestCase
             ->assertViewHas('appData.memoRegistry', fn ($memos) => $memos->perPage() === 25 && $memos->first()->title === 'Campaign 12');
     }
 
+    public function test_only_the_owner_can_publish_a_memo_and_existing_tags_are_preserved(): void
+    {
+        $owner = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $memo = MarketingDocument::create(['user_id' => $owner->id, 'title' => 'Promo', 'content' => '<p>Sale</p>', 'tags' => ['Holiday']]);
+        $url = route('marketing.documents.publish', $memo);
+        $this->actingAs(User::factory()->create(['role' => User::MARKETING_ROLE]))->postJson($url)->assertNotFound();
+        $this->assertSame('draft', $memo->refresh()->status);
+        $this->actingAs($owner)->postJson($url)->assertOk();
+        $this->assertSame('published', $memo->refresh()->status);
+        $this->assertSame(['Holiday'], $memo->tags);
+        $this->postJson(route('marketing.documents.details', $memo), ['tags' => ['Sale']])->assertOk();
+        $this->assertSame(['Sale'], $memo->refresh()->tags);
+        $this->assertSame('published', $memo->status);
+        $this->postJson(route('marketing.documents.duplicate', $memo))->assertCreated();
+        $this->assertSame('draft', MarketingDocument::whereKeyNot($memo->id)->sole()->status);
+    }
+
     public function test_document_registry_stores_status_and_tags_for_the_memo_owner(): void
     {
         $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
