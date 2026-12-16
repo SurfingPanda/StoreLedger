@@ -57,6 +57,26 @@ class MarketingMemosTest extends TestCase
             )->assertDontSee('Private memo');
     }
 
+    public function test_image_layout_survives_document_save_and_pdf_rendering(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => User::MARKETING_ROLE]));
+        $src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+        $payload = [
+            'title' => 'Campaign visuals',
+            'content' => '<p style="float:left;display:block">Overview</p>'
+                .'<img src="'.$src.'" style="display:block;margin:0px auto;width:25%;position:absolute">'
+                .'<table><tr><td><img src="'.$src.'" style="display:block;float:right;margin:0px 0px 6px 12px;width:30%">Details</td></tr></table>',
+        ];
+        $this->postJson('/marketing/documents', $payload)->assertCreated();
+        $html = MarketingDocument::sole()->content;
+        $this->assertStringContainsString('<p>Overview</p>', $html);
+        $this->assertStringContainsString('display:block;margin:0px auto;width:25%', $html);
+        $this->assertStringContainsString('display:block;float:right;margin:0px 0px 6px 12px;width:30%', $html);
+        $this->assertStringNotContainsString('position:', $html);
+        $this->post('/marketing/documents/pdf', ['title' => $payload['title'], 'content' => $html])
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    }
+
     public function test_document_registry_filters_and_sorts_the_signed_in_users_memos(): void
     {
         $author = User::factory()->create(['role' => User::MARKETING_ROLE]);

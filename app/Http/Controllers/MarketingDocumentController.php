@@ -245,14 +245,14 @@ class MarketingDocumentController extends Controller
             if (isset($fontSizes[$node->getAttribute('size')])) $rawStyle .= ';font-size:'.$fontSizes[$node->getAttribute('size')];
             if ($node->hasAttribute('color')) $rawStyle .= ';color:'.$node->getAttribute('color');
         }
-        $style = $this->cleanStyle($rawStyle);
+        $style = $this->cleanStyle($rawStyle, $tag);
         if ($tag === 'font') return $style === '' ? $children : '<span style="'.htmlspecialchars($style, ENT_QUOTES, 'UTF-8').'">'.$children.'</span>';
         if ($style !== '') $attributes .= ' style="'.htmlspecialchars($style, ENT_QUOTES, 'UTF-8').'"';
         if (in_array($tag, ['img', 'br', 'hr', 'col'], true)) return '<'.$tag.$attributes.'>';
         return '<'.$tag.$attributes.'>'.$children.'</'.$tag.'>';
     }
 
-    private function cleanStyle(string $style): string
+    private function cleanStyle(string $style, string $tag): string
     {
         $safe = [];
         foreach (explode(';', $style) as $declaration) {
@@ -260,6 +260,8 @@ class MarketingDocumentController extends Controller
             [$property, $value] = array_map('trim', explode(':', $declaration, 2));
             $property = strtolower($property); $value = trim($value, " \t\n\r\0\x0B\"'");
             $valid = match ($property) {
+                'display' => $tag === 'img' && $value === 'block',
+                'float' => $tag === 'img' && in_array($value, ['left', 'right'], true),
                 'color', 'background-color', 'border-color', 'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color' => preg_match('/\A(?:#[0-9a-f]{3,8}|(?:rgb|rgba)\([0-9.,% ]+\)|black|white|red|blue|green|yellow|transparent)\z/i', $value),
                 'font-size' => preg_match('/\A(?:[6-9]|[1-6][0-9])(?:\.\d+)?(?:pt|px|em|rem|%)\z/i', $value),
                 'font-family' => in_array(trim($value, "\"'"), self::FONTS, true),

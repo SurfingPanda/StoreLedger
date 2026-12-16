@@ -5,6 +5,23 @@ import { showError } from '@/lib/alerts';
 import MarketingMemoRegistry, { memoUrl } from './marketing-memo-registry';
 import { cleanPastedContent, editTable, spreadsheetText } from './memo-table-editing';
 import '../../css/marketing-documents.css';
+import { Move, Trash2, WrapText } from 'lucide-react';
+
+type ImageAlign = 'left' | 'center' | 'right';
+
+function imageAlignment({ style }: HTMLImageElement): ImageAlign {
+  if (style.cssFloat === 'right') return 'right';
+  if (style.marginLeft !== 'auto') return 'left';
+  return style.marginRight === 'auto' ? 'center' : 'right';
+}
+
+function positionImage(image: HTMLImageElement, align: ImageAlign, wrap: boolean) {
+  image.style.display = 'block';
+  image.style.cssFloat = wrap && align !== 'center' ? align : '';
+  image.style.margin = image.style.cssFloat
+    ? (align === 'right' ? '0 0 6px 12px' : '0 12px 6px 0')
+    : (align === 'center' ? '0 auto' : align === 'right' ? '0 0 0 auto' : '0 auto 0 0');
+}
 
 function percent(value: number, total: number) {
   return `${Math.max(0, Math.min(100, value / total * 100)).toFixed(3)}%`;
@@ -33,6 +50,8 @@ function MemoEditor({ data }: { data: AppData }) {
   const [activeTable, setActiveTable] = useState<HTMLTableElement | null>(null); const [tableBox, setTableBox] = useState<StageBox | null>(null);
   const [activeImage, setActiveImage] = useState<HTMLImageElement | null>(null);
   const [imageBox, setImageBox] = useState<StageBox | null>(null);
+  const [dropLine, setDropLine] = useState<StageBox | null>(null);
+  const [toolbarTop, setToolbarTop] = useState(0);
   const [imageWidth, setImageWidth] = useState('100');
   const [selectImageHint, setSelectImageHint] = useState(false);
   const imageResizeDialog = useRef<HTMLDialogElement>(null);
@@ -196,13 +215,23 @@ function MemoEditor({ data }: { data: AppData }) {
       setImageBox(null);
       return;
     }
-    const refresh = () => setImageBox(editor.current?.contains(activeImage) ? stageBox(activeImage) : null);
+    const refresh = () => {
+      setImageBox(editor.current?.contains(activeImage) ? stageBox(activeImage) : null);
+      const container = stage.current;
+      if (!container) return;
+      const headerBottom = container.previousElementSibling?.getBoundingClientRect().bottom ?? 0;
+      setToolbarTop(Math.max(4, headerBottom - container.getBoundingClientRect().top + container.scrollTop + 5));
+    };
     const observer = new ResizeObserver(refresh);
     observer.observe(activeImage);
     if (stage.current) observer.observe(stage.current);
     refresh();
-    return () => observer.disconnect();
-  }, [activeImage, fullView, zoom]);
+    window.addEventListener('scroll', refresh, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', refresh, true);
+    };
+  }, [activeImage, fullView, zoom, edit]);
 
   function stageBox(element: HTMLElement): StageBox | null {
     const container = stage.current;
@@ -318,14 +347,94 @@ function MemoEditor({ data }: { data: AppData }) {
     imageResizeDialog.current?.showModal();
   }
 
-  function dragImageResize(event: ReactPointerEvent<HTMLButtonElement>) {
+  function editImage(align?: ImageAlign, wrap = !!activeImage?.style.cssFloat) {
+    if (!activeImage || !editor.current?.contains(activeImage)) return;
+    checkpoint();
+    if (align) positionImage(activeImage, align, wrap);
+    else {
+      activeImage.remove();
+      setActiveImage(null);
+      savedRange.current = null;
+    }
+    markEdited();
+  }
+
+  function imageDestination(x: number, y: number, image: HTMLImageElement) {
+    const root = editor.current;
+    const hit = document.elementFromPoint(x, y);
+    if (!root || !hit || hit === image || !root.contains(hit)) return null;
+    let block = hit.closest<HTMLElement>('p,h1,h2,h3,li,blockquote,td,th,div,article');
+    if (!block || !root.contains(block)) return null;
+    // A gap between paragraphs hits their container. Snap to the nearest content edge.
+    if (block.matches('div,article,td,th,li')) {
+      let distance = Infinity;
+      for (const child of block.children) {
+        if (!(child instanceof HTMLElement) || child === image || !child.matches('p,h1,h2,h3,blockquote,table,ul,ol,hr,img,div')) continue;
+        const rect = child.getBoundingClientRect();
+        const gap = Math.min(Math.abs(y - rect.top), Math.abs(y - rect.bottom));
+        if (gap < distance) {
+          distance = gap;
+          block = child;
+        }
+      }
+    }
+    const box = stageBox(block);
+    if (!box) return null;
+    const after = y > block.getBoundingClientRect().top + box.height / 2;
+    const inside = block.matches('td,th,li,article') || (block.matches('div') && block.contains(hit));
+    const parent = inside ? block : block.parentElement!;
+    const before = inside ? (after ? null : block.firstChild) : (after ? block.nextSibling : block);
+    if (parent === image.parentElement && (before === image || before === image.nextSibling)) return null;
+    return { parent, before, line: { ...box, top: box.top + (after ? box.height : 0), height: 3 } };
+  }
+
+  function startImageMove(event: ReactPointerEvent<HTMLElement>, image: HTMLImageElement) {
+    if (!event.isPrimary || event.button !== 0 || stopDrag.current) return;
+    event.preventDefault();
+    const grip: HTMLElement = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : image;
+    const { pointerId, clientX, clientY } = event;
+    grip.setPointerCapture(pointerId);
+    let moving = false;
+    function move(next: PointerEvent) {
+      if (next.pointerId !== pointerId) return;
+      if (!moving && Math.hypot(next.clientX - clientX, next.clientY - clientY) < 5) return;
+      moving = true;
+      document.body.classList.add('memo-moving-image');
+      setDropLine(imageDestination(next.clientX, next.clientY, image)?.line ?? null);
+    }
+    function stop(next?: PointerEvent) {
+      if (next && next.pointerId !== pointerId) return;
+      grip.removeEventListener('pointermove', move);
+      grip.removeEventListener('pointerup', stop);
+      grip.removeEventListener('pointercancel', stop);
+      grip.removeEventListener('lostpointercapture', stop);
+      document.body.classList.remove('memo-moving-image');
+      setDropLine(null);
+      stopDrag.current = null;
+      if (!moving || next?.type !== 'pointerup' || !editor.current?.contains(image)) return;
+      const target = imageDestination(next.clientX, next.clientY, image);
+      if (!target) return;
+      checkpoint();
+      target.parent.insertBefore(image, target.before);
+      positionImage(image, imageAlignment(image), !!image.style.cssFloat);
+      savedRange.current = null;
+      markEdited();
+    }
+    grip.addEventListener('pointermove', move);
+    grip.addEventListener('pointerup', stop);
+    grip.addEventListener('pointercancel', stop);
+    grip.addEventListener('lostpointercapture', stop);
+    stopDrag.current = stop;
+  }
+
+  function dragImageResize(event: ReactPointerEvent<HTMLButtonElement>, horizontal: number, vertical: number) {
     if (!activeImage) return;
     const bounds = activeImage.getBoundingClientRect();
     if (!bounds.width) return;
     const width = bounds.width / zoom;
     const ratio = bounds.height / bounds.width;
     trackDrag(event, 'memo-resizing-image', (dx, dy) => {
-      resizeImage(activeImage, width + (dx + dy * ratio) / (1 + ratio * ratio));
+      resizeImage(activeImage, width + (horizontal * dx + vertical * dy * ratio) / (1 + ratio * ratio));
     });
   }
 
@@ -429,7 +538,11 @@ function MemoEditor({ data }: { data: AppData }) {
     const target = event.target;
     const image = target instanceof HTMLImageElement ? target : null;
     const cell = target instanceof Element ? target.closest<HTMLTableCellElement>('td,th') : null;
-    if (image) setSelectImageHint(false);
+    if (image) {
+      setSelectImageHint(false);
+      window.getSelection()?.removeAllRanges();
+      startImageMove(event, image);
+    }
     setActiveImage(image);
     selectCell(image ? null : cell);
   }
@@ -726,16 +839,34 @@ function MemoEditor({ data }: { data: AppData }) {
         markEdited();
       }} onKeyUp={syncPaperSelection}
       onPointerDown={handlePaperPointer} onPointerUp={syncPaperSelection} onClick={syncPaperSelection} />
+    {dropLine && <div className="memo-image-drop" style={dropLine} />}
     {activeImage && imageBox && <div className="memo-image-overlay" style={imageBox}>
-      <button type="button" className="memo-image-resize-grip" aria-label="Resize image" title="Drag or use arrow keys to resize image"
-        onPointerDown={dragImageResize} onKeyDown={event => {
+      <div className="memo-image-tools" role="group" aria-label="Image controls"
+        style={{ left: Math.min(0, (stage.current?.clientWidth ?? 0) - imageBox.left - 246),
+          top: Math.min(imageBox.height + 10, Math.max(-49, toolbarTop - imageBox.top)) }}
+        onMouseDown={event => event.preventDefault()}>
+        <button type="button" title="Drag to move image" aria-label="Move image"
+          onPointerDown={event => startImageMove(event, activeImage)}><Move size={17}/></button>
+        {(['left', 'center', 'right'] as const).map((align, index) => {
+          const Icon = [AlignLeft, AlignCenter, AlignRight][index];
+          return <button key={align} type="button" title={`Align image ${align}`} aria-pressed={imageAlignment(activeImage) === align}
+            onClick={() => editImage(align)}><Icon size={17}/></button>;
+        })}
+        <button type="button" title="Wrap text" aria-pressed={!!activeImage.style.cssFloat}
+          onClick={() => editImage(imageAlignment(activeImage) === 'right' ? 'right' : 'left', !activeImage.style.cssFloat)}><WrapText size={17}/></button>
+        <button type="button" title="Resize image" onClick={openImageResize}><Scaling size={17}/></button>
+        <button type="button" title="Delete image" onClick={() => editImage()}><Trash2 size={17}/></button>
+      </div>
+      {(['nw','ne','sw','se'] as const).map(corner => <button key={corner} type="button" data-corner={corner}
+        className="memo-image-resize-grip" aria-label={`Resize image ${corner}`} title="Drag or use arrow keys to resize image"
+        onPointerDown={event => dragImageResize(event, corner.endsWith('w') ? -1 : 1, corner.startsWith('n') ? -1 : 1)} onKeyDown={event => {
           const direction = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : 0;
           if (!direction) return;
           event.preventDefault();
           checkpoint();
           resizeImage(activeImage, activeImage.getBoundingClientRect().width / zoom + direction * 16);
           markEdited();
-        }} />
+        }} />)}
     </div>}
     {snapGuide !== null && tableBox && <div className="memo-center-guide"
       style={{ left: snapGuide, top: tableBox.top - 14, height: tableBox.height + 28 }} aria-hidden="true" />}

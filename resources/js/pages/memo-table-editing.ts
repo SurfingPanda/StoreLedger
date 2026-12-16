@@ -60,6 +60,8 @@ export function cleanPastedContent(html: string, pasted = false) {
       if (value && !/[()]/.test(value.replace(/rgba?\([\d.,% /]+\)/gi, ''))) element.style.setProperty(property, value);
     }
     if (tag === 'img') {
+      if (sourceStyle.display === 'block') element.style.display = 'block';
+      if (['left', 'right'].includes(sourceStyle.cssFloat)) element.style.cssFloat = sourceStyle.cssFloat;
       const src = node.getAttribute('src') ?? '';
       if (!/^data:image\/(png|jpeg);base64,[\w+/=]+$/i.test(src)) return;
       element.setAttribute('src', src);
