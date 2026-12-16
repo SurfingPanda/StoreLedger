@@ -13,14 +13,14 @@ use Illuminate\Support\Str;
 
 class SecurityAudit
 {
-    public const CATEGORIES = ['authentication', 'accounts', 'notifications', 'billing', 'directory', 'access', 'automation'];
+    public const CATEGORIES = ['authentication', 'accounts', 'notifications', 'billing', 'directory', 'marketing', 'automation'];
     public const FIELDS = ['id', 'name', 'email', 'role', 'is_active', 'event', 'mode', 'emails', 'code', 'ownership_type', 'assigned_rso_id',
         'store_id', 'supplier_id', 'billing_account_id', 'module', 'store_name', 'provider', 'account_number', 'billing_cycle_months',
         'billing_period', 'renewal_date', 'due_date', 'amount', 'status', 'voucher_reference', 'voucher_action_by', 'voucher_action_at',
         'workflow_version', 'review_cycle', 'revision_target', 'returned_by', 'returned_at', 'duplicate_cancelled_at', 'cancellation_reason',
         'paid_on', 'method', 'reference', 'user_id', 'pos_renewal_id', 'internet_soa_id', 'billing_soa_id',
         'active', 'interval_months', 'lead_days', 'next_due_date', 'source_id', 'phone', 'due_day', 'automatic_creation_day', 'purchase_request_number'];
-    private const METADATA = ['attempted_email', 'http_status', 'changed_fields', 'password_changed', 'sessions_revoked', 'revision_id', 'side', 'proof_uploaded', 'source', 'delivery_id'];
+    private const METADATA = ['label', 'attempted_email', 'http_status', 'changed_fields', 'password_changed', 'sessions_revoked', 'revision_id', 'side', 'proof_uploaded', 'source', 'delivery_id'];
 
     public static function active(?Request $request = null): bool
     {
@@ -70,13 +70,17 @@ class SecurityAudit
             $module = match (class_basename($subject)) { 'PosRenewalPayment' => 'utak-pos', 'InternetSoaPayment' => 'internet-soa', default => \App\Models\BillingSoa::find($subject->billing_soa_id)?->module };
             $recordId = $subject->pos_renewal_id ?? $subject->internet_soa_id ?? $subject->billing_soa_id;
         }
+        $fields = $category === 'marketing'
+            ? ['title', 'status', 'tags', 'subject', 'memo_number', 'issue_date', 'activity_date', 'activity_type',
+                'starts_at', 'ends_at', 'location', 'label', 'barcode_value', 'product_id', 'category']
+            : self::FIELDS;
         SecurityAuditLog::create(['request_id' => self::context($request),
             'actor_id' => $actor?->id, 'actor_name' => self::text($actor?->name, 100), 'actor_email' => self::text($actor?->email, 254), 'actor_role' => $actor?->role,
             'category' => $category, 'event' => $event, 'outcome' => $outcome,
             'subject_type' => $subject ? class_basename($subject) : null, 'subject_id' => $subject ? (string) $subject->getKey() : null,
             'module' => $module, 'record_id' => $recordId, 'ip_address' => $metadata['source'] === 'console' ? null : self::text($request->ip(), 45), 'user_agent' => self::text($request->userAgent(), 500),
             'method' => $request->method(), 'route' => self::text($request->route()?->uri(), 255),
-            'before' => self::clean($before), 'after' => self::clean($after), 'metadata' => self::clean($metadata, self::METADATA), 'occurred_at' => now()]);
+            'before' => self::clean($before, $fields), 'after' => self::clean($after, $fields), 'metadata' => self::clean($metadata, self::METADATA), 'occurred_at' => now()]);
         $request->attributes->set('security_audit_recorded', true);
     }
 }

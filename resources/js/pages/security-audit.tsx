@@ -1,61 +1,185 @@
-import ResponsiveTable from '@/components/responsive-table';
-import { useTablePreference } from '@/lib/table-preferences';
 import { requestStatusLabel } from '@/lib/request-status';
-import { ChangeTable, useTableSort } from '@/components/table-sort';
-import { useEffect, useState, type FormEvent } from 'react';
-import { ShieldCheck, ShieldAlert, History, Search, RefreshCw, Eye, LogIn, LockKeyhole, Activity } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { TablePagination, TableIdentity } from '@/components/table-presentation';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, Clock, FileText, History, Inbox, KeyRound, Receipt, Search, Store, Users, X } from 'lucide-react';
+import '../../css/security-audit.css';
 import type { AppData } from '@/lib/auth';
 
-type Entry = { id: number; request_id: string; actor_id: number | null; actor_name: string | null; actor_email: string | null; actor_role: string | null; category: string; event: string; outcome: string; subject_type: string | null; subject_id: string | null; module: string | null; record_id: number | null; ip_address: string | null; user_agent: string | null; method: string; route: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; metadata: Record<string, unknown> | null; occurred_at: string; detail_url: string | null };
-type Results = { records: { data: Entry[]; current_page: number; last_page: number; total: number; from: number | null; to: number | null }; events: string[]; summary: { total: number; failed_signins_24h: number; denied_24h: number; sensitive_changes_24h: number }; updated_at: string };
-type Filters = { category: string; outcome: string; event: string; search: string; date_from: string; date_to: string };
-const defaults: Filters = { category: 'all', outcome: 'all', event: '', search: '', date_from: '', date_to: '' };
-const categories: Record<string, string> = { authentication: 'Sign-ins & recovery', accounts: 'User accounts', notifications: 'Notification recipients', billing: 'Bills & payments', directory: 'Stores & suppliers', access: 'Access & downloads', automation: 'Automation' };
-const events: Record<string, string> = { 'auth.signed_in': 'Signed in', 'auth.sign_in_failed': 'Sign-in failed', 'auth.sign_in_throttled': 'Sign-in throttled', 'auth.signed_out': 'Signed out', 'auth.password_reset_requested': 'Password reset requested', 'auth.password_reset_completed': 'Password reset completed', 'auth.password_reset_failed': 'Password reset rejected', 'account.created': 'User account created', 'account.updated': 'User account changed', 'account.password_changed': 'Password changed / reset', 'notification.recipients_changed': 'Notification recipients changed', 'directory.entry_created': 'Directory entry created', 'directory.entry_updated': 'Directory entry changed', 'recurrence.created': 'Recurring schedule created', 'recurrence.updated': 'Recurring schedule changed', 'payment.recorded': 'Payment recorded', 'request.created': 'Request created', 'request.updated': 'Request changed', 'request.reopened': 'Request reopened', 'request.returned': 'Returned for revision', 'request.resubmitted': 'Corrections resubmitted', 'request.statement_added': 'Current statement added', 'voucher.resubmitted': 'Voucher corrected and resubmitted', 'request.cancelled': 'Request cancelled', 'request.marked_paid': 'Request marked paid', 'voucher.processed': 'Voucher processed', 'attachment.preview_requested': 'Attachment preview requested', 'attachment.download_requested': 'Attachment download requested', 'audit.viewed': 'Security audit log opened', 'access.denied': 'Access denied', 'access.rate_limited': 'Request rate limited', 'email.retry_requested': 'Email retry queued' };
-const time = (value: string) => new Date(value).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
-const readable = (value: unknown) => value === null || value === undefined ? '-' : typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
-function Outcome({ value }: { value: string }) { return <span className={`status-pill ${value === 'success' ? 'status-paid' : value === 'failure' ? 'status-accounting' : 'audit-denied'}`}><i />{value === 'success' ? 'Success' : value === 'failure' ? 'Failed' : 'Denied'}</span>; }
+type Entry = { id: number; actor_id: number | null; actor_name: string | null; actor_email: string | null; actor_role: string | null; category: string; event: string; outcome: string; module: string | null; module_label: string | null; record_id: number | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; metadata: Record<string, unknown> | null; occurred_at: string; detail_url: string | null };
+type Results = {
+  records: { data: Entry[]; current_page: number; last_page: number; total: number; from: number | null; to: number | null };
+  summary: { total: number };
+};
+const pageSize = 10;
+const categories: Record<string, string> = { authentication: 'Password resets', accounts: 'User accounts', notifications: 'Notification recipients', billing: 'Bills & payments', directory: 'Stores & suppliers', marketing: 'Marketing', automation: 'Automation' };
+const actions: Record<string, [string, string]> = {
+  'memo.created': ['created', 'Memo'], 'memo.updated': ['edited', 'Memo'],
+  'memo.published': ['published', 'Memo'], 'memo.unpublished': ['unpublished', 'Memo'],
+  'memo.approved': ['approved', 'Memo'], 'activity.created': ['created', 'Calendar activity'],
+  'activity.updated': ['edited', 'Calendar activity'], 'activity.deleted': ['deleted', 'Calendar activity'],
+  'barcode.created': ['created', 'Barcode'], 'request.deleted': ['deleted', 'Request'],
+  'auth.password_reset_completed': ['reset', 'Password'], 'account.password_changed': ['changed', 'Password'],
+  'account.created': ['created', 'User account'], 'account.updated': ['edited', 'User account'],
+  'notification.recipients_changed': ['edited', 'Notification recipients'],
+  'directory.entry_created': ['created', 'Directory entry'], 'directory.entry_updated': ['edited', 'Directory entry'],
+  'recurrence.created': ['created', 'Recurring schedule'], 'recurrence.updated': ['edited', 'Recurring schedule'],
+  'payment.recorded': ['recorded', 'Payment'], 'request.created': ['created', 'Request'],
+  'request.updated': ['edited', 'Request'], 'request.reopened': ['reopened', 'Request'],
+  'request.returned': ['returned for revision', 'Request'], 'request.resubmitted': ['resubmitted', 'Request'],
+  'request.statement_added': ['added', 'Statement'], 'voucher.resubmitted': ['resubmitted', 'Voucher'],
+  'request.cancelled': ['cancelled', 'Request'], 'request.marked_paid': ['marked as paid', 'Request'],
+  'voucher.processed': ['processed', 'Voucher'],
+};
+const date = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium' });
+const time = new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' });
+const icons: Record<string, typeof Clock> = {
+  accounts: Users, authentication: KeyRound, marketing: FileText, billing: Receipt,
+  notifications: Bell, directory: Store, automation: CalendarDays,
+};
+const fieldNames: Record<string, string> = {
+  is_active: 'Account status', active: 'Status', role: 'Role', name: 'Name', email: 'Email',
+  assigned_rso_id: 'Assigned RSO', due_date: 'Due date', paid_on: 'Payment date', memo_number: 'Memo number',
+};
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const roleName = (role: string) => ['it', 'rso'].includes(role.toLowerCase()) ? role.toUpperCase() : capitalize(role.replaceAll('_', ' '));
+
+function displayValue(key: string, value: unknown, module: string | null): string {
+  if (value == null || value === '') return 'None';
+  if (key === 'status' && typeof value === 'string') return capitalize(requestStatusLabel(value, module));
+  if (key === 'role') return roleName(String(value));
+  if (key === 'is_active' || key === 'active') return [true, 1, '1', 'true'].includes(value as string | number | boolean) ? 'Active' : 'Inactive';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value)) return value.map(item => displayValue(key, item, module)).join(', ') || 'None';
+  if (typeof value === 'object') return Object.values(value).map(item => displayValue(key, item, module)).join(', ');
+  return String(value);
+}
+
+function changesFor(row: Entry) {
+  const created = row.event === 'account.created';
+  const keys = new Set([...(created ? ['name', 'email', 'role'] : []), ...Object.keys(row.before ?? {}), ...Object.keys(row.after ?? {})]);
+  return [...keys]
+    .filter(key => !['id', 'workflow_version'].includes(key) && !(created && key === 'is_active'))
+    .map(key => ({
+      key,
+      label: fieldNames[key] ?? capitalize(key.replaceAll('_', ' ')),
+      before: displayValue(key, row.before?.[key], row.module),
+      after: displayValue(key, row.after?.[key], row.module),
+      hasBefore: row.before != null && key in row.before,
+      hasAfter: row.after != null && key in row.after,
+    }))
+    .filter(change => change.before !== change.after);
+}
+
+function LogItem({ row }: { row: Entry }) {
+  const name = row.actor_name || row.actor_email || (row.metadata?.source === 'console' ? 'System' : 'Guest');
+  const [verb, section] = actions[row.event] ?? ['edited', categories[row.category] ?? row.category];
+  const Icon = icons[row.category] ?? Clock;
+  const stamp = new Date(row.occurred_at);
+  const changes = changesFor(row);
+  const label = row.module_label && row.record_id ? row.module_label + ' #' + row.record_id : String(row.metadata?.label ?? '');
+  const showLabel = label && !changes.some(c => c.after === label || c.before === label);
+
+  return <li className="audit-item">
+    <span className="audit-avatar" aria-hidden="true">{name.charAt(0).toUpperCase()}</span>
+    <div className="audit-copy">
+      <div className="audit-line">
+        <div className="audit-action">
+          <strong>{name}</strong> {verb}
+          <span data-section={row.category}><Icon size={12} aria-hidden="true"/>{section}</span>
+          {showLabel && (row.detail_url ? <a href={row.detail_url}>{label}</a> : <b>{label}</b>)}
+        </div>
+        <time dateTime={row.occurred_at} title="Manila time">{date.format(stamp)} &middot; {time.format(stamp)}</time>
+      </div>
+      {row.actor_email && row.actor_email !== name && <small>{row.actor_email}</small>}
+      {changes.length > 0 && <ul className="audit-diff">
+        {changes.map(change => <li key={change.key}>
+          <strong>{change.label}:</strong>{' '}
+          {change.hasBefore && <span className="audit-old">{change.before}</span>}
+          {change.hasBefore && change.hasAfter && <span className="audit-arrow"> &rarr; </span>}
+          {change.hasAfter && <span className="audit-new">{change.after}</span>}
+        </li>)}
+      </ul>}
+    </div>
+  </li>;
+}
+
+function pageNumbers(page: number, last: number) {
+  const numbers = [1, page - 1, page, page + 1, last].filter(n => n >= 1 && n <= last);
+  return [...new Set(numbers)].flatMap((n, i, all) => i && n > all[i - 1] + 1 ? [null, n] : [n]);
+}
 
 export default function SecurityAudit({ data }: { data: AppData }) {
   const [result, setResult] = useState<Results | null>(null);
-  const [filters, setFilters] = useTablePreference<Filters>('filters', defaults);
-  const [draft, setDraft] = useState<Filters>(filters);
+  const [search, setSearch] = useState('');
+  const [section, setSection] = useState('all');
   const [page, setPage] = useState(1);
-  const sorting = useTableSort('occurred_at', 'desc', () => setPage(1));
-  const [perPage, setPerPage] = useTablePreference('perPage', 20);
-  const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filterError, setFilterError] = useState('');
-  const [entry, setEntry] = useState<Entry | null>(null);
+  const [retry, setRetry] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const controller = new AbortController(); setLoading(true); setError('');
-    const url = new URL(data.urls.securityAuditRecords); url.searchParams.set('page', String(page)); url.searchParams.set('sort', sorting.sort); url.searchParams.set('direction', sorting.direction); url.searchParams.set('per_page', String(perPage));
-    for (const [key, value] of Object.entries(filters)) if (value) url.searchParams.set(key, value);
-    fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal }).then(async response => { if (!response.ok) throw new Error(response.status === 401 ? 'Your session expired. Refresh to sign in.' : 'Could not load security audit records. Refresh and try again.'); return response.json() as Promise<Results>; }).then(setResult).catch(error => { if (!controller.signal.aborted) setError(error.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [data.urls.securityAuditRecords, page, filters, revision, perPage, sorting.sort, sorting.direction]);
-  function apply(event: FormEvent) { event.preventDefault(); if (draft.date_from && draft.date_to && draft.date_to < draft.date_from) { setFilterError('The end date must be on or after the start date.'); return; } setFilterError(''); setFilters({ ...draft, search: draft.search.trim() }); setPage(1); }
-  function clear() { setFilters(defaults); setDraft(defaults); setPage(1); setFilterError(''); }
-  const changeKeys = entry ? [...new Set([...Object.keys(entry.before ?? {}), ...Object.keys(entry.after ?? {})])] : [];
-  return <div className="pos-page audit-page"><div className="dashboard-heading"><div><p className="dashboard-kicker">ADMINISTRATION / SECURITY</p><h1>Security audit log</h1><p>Review account access, sensitive changes, and financial actions.</p></div><Button variant="outline" disabled={loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} className={loading ? 'animate-spin' : ''} />Refresh log</Button></div>
-    <div className="audit-notice"><ShieldCheck size={20} /><div><strong>Read-only security history</strong><p>Entries cannot be edited or deleted through the app. Actor details are kept as recorded at the time. Passwords, tokens, session cookies, and SMTP secrets are excluded.</p></div></div>
-    <div className="audit-summary">{[
-      { title: 'Recorded events', value: result?.summary.total, note: 'Since security monitoring was enabled', icon: History },
-      { title: 'Failed sign-ins', value: result?.summary.failed_signins_24h, note: 'Last 24 hours', icon: LogIn },
-      { title: 'Blocked access', value: result?.summary.denied_24h, note: 'Last 24 hours', icon: ShieldAlert },
-      { title: 'Sensitive changes', value: result?.summary.sensitive_changes_24h, note: 'Accounts, recipients and billing / last 24h', icon: LockKeyhole },
-    ].map(({ title, value, note, icon: Icon }) => <article key={title}><div><span>{title}</span><Icon size={19} /></div><strong>{value ?? '-'}</strong><small>{note}</small></article>)}</div>
-    <section className="register-panel"><div className="section-heading"><div><h2><Activity size={19} />Security events</h2><p>{result ? `Updated ${time(result.updated_at)} / Times in Manila` : 'Loading recorded activity...'}</p></div><span className="record-count">{result?.records.total ?? 0} records</span></div>
-    <form className="audit-filters" onSubmit={apply}><div className="audit-filter-grid"><label>Category<select value={draft.category} onChange={event => setDraft(value => ({ ...value, category: event.target.value }))}><option value="all">All categories</option>{Object.entries(categories).map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label><label>Outcome<select value={draft.outcome} onChange={event => setDraft(value => ({ ...value, outcome: event.target.value }))}><option value="all">All outcomes</option><option value="success">Success</option><option value="failure">Failed</option><option value="denied">Denied</option></select></label><label>Event<select value={draft.event} onChange={event => setDraft(value => ({ ...value, event: event.target.value }))}><option value="">All events</option>{result?.events.map(key => <option key={key} value={key}>{events[key] ?? key}</option>)}</select></label><label>From date<input type="date" value={draft.date_from} onChange={event => setDraft(value => ({ ...value, date_from: event.target.value }))} /></label><label>To date<input type="date" min={draft.date_from || undefined} value={draft.date_to} onChange={event => setDraft(value => ({ ...value, date_to: event.target.value }))} /></label></div><div className="audit-search-row"><label><Search size={15} /><Input aria-label="Search actor, email, IP or request ID" placeholder="Search actor, email, IP, target ID or request ID..." maxLength={150} value={draft.search} onChange={event => setDraft(value => ({ ...value, search: event.target.value }))} /></label><Button type="submit" size="sm" disabled={loading}>Apply filters</Button><Button type="button" size="sm" variant="outline" onClick={clear}>Reset filters</Button></div>{filterError && <p className="field-error" role="alert">{filterError}</p>}</form>
-    {error && <div className="form-alert" role="alert">{error}</div>}
-    <div className="voucher-table-scroll" tabIndex={0} role="region" aria-label="Scrollable records" aria-busy={loading}><ResponsiveTable className="ledger-table voucher-table audit-table"><thead><tr>{sorting.header('occurred_at', 'TIME / EVENT ID')}{sorting.header('actor_name', 'ACTOR')}{sorting.header('event', 'ACTION')}{sorting.header('outcome', 'OUTCOME')}{sorting.header('target', 'TARGET')}{sorting.header('ip_address', 'IP ADDRESS')}<th scope="col">DETAILS</th></tr></thead><tbody>{!loading && !error && result?.records.data.map(row => <tr key={row.id}><td>{time(row.occurred_at)}<small className="history-meta">AUD-{String(row.id).padStart(6, '0')}</small></td><td><TableIdentity name={row.actor_name || (row.metadata?.source === 'console' ? 'System / console' : 'Unauthenticated')} subtitle={row.actor_email || String(row.metadata?.attempted_email || (row.metadata?.source === 'console' ? 'Console account provisioning' : 'No signed-in user'))} />{row.actor_role && <small className="history-meta">{row.actor_role}</small>}</td><td><strong>{events[row.event] ?? row.event}</strong><small className="history-meta">{categories[row.category] ?? row.category}</small></td><td><Outcome value={row.outcome} /></td><td>{row.detail_url ? <a className="soa-download" href={row.detail_url}>{row.module} / #{row.record_id}</a> : row.subject_type ? <span>{row.subject_type} / {row.subject_id}</span> : <span className="history-pending">Access event</span>}</td><td><span className="audit-ip">{row.ip_address || '-'}</span></td><td><Button variant="outline" size="sm" onClick={() => setEntry(row)}><Eye size={14} />Inspect</Button></td></tr>)}</tbody></ResponsiveTable>{loading ? <div className="register-empty" role="status">Loading audit records...</div> : !error && !result?.records.data.length && <div className="register-empty"><ShieldCheck size={28} /><p>No matching events. Monitoring starts with this update.</p></div>}</div>
-    <TablePagination page={page} lastPage={result?.records.last_page ?? 1} total={result?.records.total ?? 0} from={result?.records.from ?? 0} to={result?.records.to ?? 0} disabled={loading || !!error} onPage={setPage} label="security audit" perPage={perPage} onPerPage={setPerPage} />
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    const url = new URL(data.urls.securityAuditRecords);
+    url.searchParams.set('page', String(page));
+    url.searchParams.set('per_page', String(pageSize));
+    url.searchParams.set('category', section);
+    if (search.trim()) url.searchParams.set('search', search.trim());
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+        if (!response.ok) throw new Error(response.status === 401 ? 'Your session expired. Refresh to sign in.' : 'Could not load the audit log.');
+        const next: Results = await response.json();
+        if (controller.signal.aborted) return;
+        setResult(next);
+        list.current?.scrollTo(0, 0);
+      } catch (reason) {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not load the audit log.');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, search.trim() ? 220 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [data.urls.securityAuditRecords, search, section, page, retry]);
+
+  const records = result?.records;
+  const last = records?.last_page ?? 1;
+  return <div className="audit-log">
+    <header>
+      <div><h1>Audit Log</h1><p>Full history of changes made across the dashboard</p></div>
+      {result && !error && <span aria-live="polite">{result.records.total}
+        {result.records.total !== result.summary.total && ' of ' + result.summary.total} {result.summary.total === 1 ? 'entry' : 'entries'}
+      </span>}
+    </header>
+    <div className="audit-filters-bar">
+      <label><Search size={14} aria-hidden="true"/>
+        <input type="search" aria-label="Search by user, section or change" placeholder="Search by user, section, change&hellip;"
+          maxLength={150} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} />
+      </label>
+      <select aria-label="Section" value={section} onChange={e => { setSection(e.target.value); setPage(1); }}>
+        <option value="all">All Sections</option>
+        {Object.entries(categories).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      {(search || section !== 'all') && <button onClick={() => { setSearch(''); setSection('all'); setPage(1); }}><X size={14}/>Clear</button>}
+    </div>
+    <section className="audit-card" aria-label="Activity History">
+      <h2><History size={18} aria-hidden="true"/>Activity History</h2>
+      <div className="audit-list" ref={list} tabIndex={0} aria-label="Audit entries" role="region" aria-busy={loading}>
+        {error ? <div className="audit-state" role="alert">{error}<button onClick={() => setRetry(n => n + 1)}>Retry</button></div> :
+          loading ? <div className="audit-state" role="status">Loading logs&hellip;</div> :
+          records?.data.length ? <ul>{records.data.map(row => <LogItem row={row} key={row.id}/>)}</ul> :
+          <div className="audit-state"><Inbox size={32}/><strong>No logs found</strong>Try adjusting the search or filter.</div>}
+      </div>
+      {records && !error && last > 1 && <footer>
+        <span>Showing {records.from}&ndash;{records.to} of {records.total}</span>
+        <nav aria-label="Audit log pages">
+          <button aria-label="Previous page" disabled={loading || page === 1} onClick={() => setPage(page - 1)}><ChevronLeft size={15}/></button>
+          {pageNumbers(page, last).map((n, i) => n === null ? <span key={'gap' + i}>&hellip;</span> :
+            <button key={n} disabled={loading} aria-current={page === n ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}
+          <button aria-label="Next page" disabled={loading || page >= last} onClick={() => setPage(page + 1)}><ChevronRight size={15}/></button>
+        </nav>
+      </footer>}
     </section>
-    <Dialog open={!!entry} onOpenChange={open => { if (!open) setEntry(null); }}><DialogContent className="user-editor audit-inspector"><div className="user-editor-header"><div className="user-editor-heading"><span className="user-editor-symbol"><ShieldCheck size={24} /></span><div><p className="user-editor-eyebrow">SECURITY AUDIT / AUD-{entry ? String(entry.id).padStart(6, '0') : ''}</p><DialogTitle className="user-editor-title">{entry ? events[entry.event] ?? entry.event : 'Audit details'}</DialogTitle></div></div><DialogDescription className="user-editor-description">Recorded values are a snapshot of this event.</DialogDescription></div><div className="user-editor-body">{entry && <><dl className="audit-event-details"><div><dt>Actor</dt><dd>{entry.actor_name || (entry.metadata?.source === 'console' ? 'System / console' : 'Unauthenticated')}{entry.actor_email && <small>{entry.actor_email}</small>}</dd></div><div><dt>Role at the time</dt><dd>{entry.actor_role || '-'}</dd></div><div><dt>Occurred</dt><dd>{time(entry.occurred_at)}</dd></div><div><dt>Outcome</dt><dd><Outcome value={entry.outcome} /></dd></div><div><dt>IP address</dt><dd>{entry.ip_address || '-'}</dd></div><div><dt>Target</dt><dd>{entry.subject_type ? `${entry.subject_type} / ${entry.subject_id}` : 'Access event'}</dd></div><div className="audit-detail-wide"><dt>Browser / user agent (reported by client)</dt><dd>{entry.user_agent || '-'}</dd></div><div className="audit-detail-wide"><dt>Route</dt><dd>{entry.method} /{entry.route ?? '-'}</dd></div><div className="audit-detail-wide"><dt>Request correlation ID</dt><dd>{entry.request_id}</dd></div></dl>{changeKeys.length > 0 && <section className="audit-change-section"><h3>Recorded values</h3><div className="voucher-table-scroll" tabIndex={0} role="region" aria-label="Scrollable records"><ChangeTable rows={changeKeys.map(key => ({ field: key.replaceAll('_', ' '), before: key === 'status' && typeof entry.before?.[key] === 'string' ? requestStatusLabel(entry.before[key] as string, entry.module) : readable(entry.before?.[key]), after: key === 'status' && typeof entry.after?.[key] === 'string' ? requestStatusLabel(entry.after[key] as string, entry.module) : readable(entry.after?.[key]) }))} /></div></section>}{Object.keys(entry.metadata ?? {}).length > 0 && <section className="audit-change-section"><h3>Event context</h3><dl className="audit-context">{Object.entries(entry.metadata ?? {}).map(([key, value]) => <div key={key}><dt>{key.replaceAll('_', ' ')}</dt><dd><pre>{readable(value)}</pre></dd></div>)}</dl></section>}</>}</div><div className="user-editor-footer"><span>Audit records are read-only.</span><Button variant="outline" onClick={() => setEntry(null)}>Close details</Button></div></DialogContent></Dialog>
   </div>;
 }

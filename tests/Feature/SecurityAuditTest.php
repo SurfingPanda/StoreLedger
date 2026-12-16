@@ -29,7 +29,7 @@ class SecurityAuditTest extends TestCase
         $record->save(); return $record->fresh();
     }
 
-    public function test_signins_failures_logout_and_rate_limits_are_recorded_without_credentials(): void
+    public function test_only_failed_and_throttled_signins_are_recorded_without_credentials(): void
     {
         $user = User::factory()->create(['email' => 'audit@example.com', 'password' => 'Valid-Secret-Password-123', 'role' => 'finance']);
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->withHeaders(['User-Agent' => 'Audit test browser', 'Authorization' => 'Bearer DO-NOT-LOG-TOKEN']);
@@ -37,12 +37,59 @@ class SecurityAuditTest extends TestCase
         $failed = SecurityAuditLog::where('event', 'auth.sign_in_failed')->firstOrFail();
         $this->assertNull($failed->actor_id); $this->assertSame('203.0.113.7', $failed->ip_address); $this->assertSame($user->email, $failed->metadata['attempted_email']);
         $this->postJson('/login', ['email' => $user->email, 'password' => 'Valid-Secret-Password-123'])->assertOk();
-        $login = SecurityAuditLog::where('event', 'auth.signed_in')->firstOrFail(); $this->assertSame($user->id, $login->actor_id); $this->assertSame('finance', $login->actor_role);
-        $this->postJson('/logout')->assertOk(); $this->assertSame(1, SecurityAuditLog::where('event', 'auth.signed_out')->count());
+        $this->postJson('/logout')->assertOk();
+        $this->assertDatabaseMissing('security_audit_logs', ['event' => 'auth.signed_in']);
+        $this->assertDatabaseMissing('security_audit_logs', ['event' => 'auth.signed_out']);
         for ($i = 0; $i < 6; $i++) $this->postJson('/login', ['email' => $user->email, 'password' => 'DO-NOT-LOG-PASSWORD']);
         $this->assertSame(1, SecurityAuditLog::where('event', 'auth.sign_in_throttled')->count());
         $serialized = SecurityAuditLog::all()->toJson();
         foreach (['DO-NOT-LOG-PASSWORD', 'DO-NOT-LOG-TOKEN', 'Valid-Secret-Password-123', $user->password] as $secret) $this->assertStringNotContainsString($secret, $serialized);
+    }
+
+    public function test_historical_signins_and_signouts_are_excluded_from_activity_and_filters(): void
+    {
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        foreach (['auth.signed_in', 'auth.signed_out'] as $event) {
+            SecurityAuditLog::create(['request_id' => (string) \Illuminate\Support\Str::uuid(), 'actor_id' => auth()->id(),
+                'category' => 'authentication', 'event' => $event, 'outcome' => 'success', 'method' => 'POST', 'occurred_at' => now()]);
+        }
+        $this->getJson('/security-audit/records')->assertOk()->assertJsonPath('records.total', 0)
+            ->assertJsonPath('summary.total', 0)->assertJsonCount(0, 'actors')->assertJsonCount(0, 'events');
+        $this->assertDatabaseCount('security_audit_logs', 2);
+    }
+
+    public function test_marketing_changes_are_visible_without_private_content_or_routine_access(): void
+    {
+        $author = User::factory()->create(['role' => User::MARKETING_ROLE]);
+        $this->actingAs($author);
+        $memo = ['title' => 'Launch', 'content' => '<p>Private memo text</p>'];
+        $id = $this->postJson('/marketing/documents', $memo)->assertCreated()->json('document_id');
+        $url = '/marketing/documents/'.$id;
+        $memo['content'] = '<p>Revised private text</p>';
+        $this->postJson($url, $memo)->assertOk();
+        $this->postJson($url, $memo)->assertOk();
+        $this->postJson($url.'/publish')->assertOk();
+        $this->postJson($url.'/details', ['status' => 'draft', 'tags' => []])->assertOk();
+        $this->postJson($url.'/details', ['status' => 'approved', 'tags' => []])->assertOk();
+        $activity = ['title' => 'Planning', 'activity_date' => '2026-12-17', 'notes' => 'Private notes'];
+        $activityId = $this->postJson('/marketing/calendar/activities', $activity)->assertCreated()->json('id');
+        $this->deleteJson('/marketing/calendar/activities/'.$activityId)->assertOk();
+        $logs = SecurityAuditLog::where('category', 'marketing')->orderBy('id')->get();
+        $this->assertSame(['memo.created', 'memo.updated', 'memo.published', 'memo.unpublished', 'memo.approved',
+            'activity.created', 'activity.deleted'], $logs->pluck('event')->all());
+        foreach (['Private memo text', 'Revised private text', 'Private notes'] as $text) {
+            $this->assertStringNotContainsString($text, $logs->toJson());
+        }
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->withoutVite()->get('/security-audit')->assertOk();
+        $this->getJson('/security-audit/records?category=marketing&search=Launch')->assertOk()
+            ->assertJsonPath('records.total', 5)->assertJsonPath('summary.total', 7)
+            ->assertJsonPath('records.data.0.actor_id', $author->id)
+            ->assertJsonPath('records.data.0.metadata.label', 'Launch')
+            ->assertJsonMissingPath('records.data.0.ip_address');
+        $this->getJson('/security-audit/records?search=marketing')->assertOk()->assertJsonPath('records.total', 7);
+        $this->getJson('/security-audit/records?search=2026-12-17')->assertOk()->assertJsonPath('records.total', 2);
+        $this->getJson('/security-audit/records?search=Private%20notes')->assertOk()->assertJsonPath('records.total', 0);
     }
 
     public function test_account_changes_record_before_after_and_password_resets_record_only_a_flag(): void
@@ -54,6 +101,7 @@ class SecurityAuditTest extends TestCase
         $entry = SecurityAuditLog::where('event', 'account.updated')->firstOrFail(); $this->assertSame('it', $entry->before['role']); $this->assertSame('finance', $entry->after['role']); $this->assertTrue($entry->metadata['sessions_revoked']);
         $this->postJson('/users/records/'.$user->id.'/password', ['password' => 'Reset-Private-Password-123', 'password_confirmation' => 'Reset-Private-Password-123'])->assertOk();
         $entry = SecurityAuditLog::where('event', 'account.password_changed')->firstOrFail(); $this->assertTrue($entry->metadata['password_changed']); $this->assertArrayNotHasKey('password', $entry->before); $this->assertArrayNotHasKey('password', $entry->after);
+        $this->assertSame('Audited user', $entry->metadata['label']);
         $this->postJson('/users/records/'.$user->id.'/status', ['is_active' => false])->assertOk();
         $this->assertDatabaseHas('security_audit_logs', ['event' => 'account.created', 'actor_id' => $admin->id, 'subject_id' => (string) $user->id]);
         $this->assertStringNotContainsString('Private-Password', SecurityAuditLog::all()->toJson());
@@ -110,13 +158,20 @@ class SecurityAuditTest extends TestCase
         $this->getJson('/security-audit/records')->assertUnauthorized();
         foreach (['it', 'accounting', 'finance', 'rso'] as $role) { $this->actingAs(User::factory()->create(['role' => $role]))->getJson('/security-audit/records')->assertForbidden(); }
         $this->actingAs(User::factory()->create(['role' => 'admin']));
-        for ($i = 0; $i < 21; $i++) SecurityAuditLog::create(['request_id' => (string) \Illuminate\Support\Str::uuid(), 'category' => 'authentication', 'event' => 'auth.sign_in_failed', 'outcome' => 'failure', 'method' => 'POST', 'ip_address' => '203.0.113.25', 'metadata' => ['attempted_email' => 'filter@example.com'], 'occurred_at' => '2026-11-16 16:30:00']);
-        $this->getJson('/security-audit/records?category=authentication&outcome=failure&search=filter@example.com&date_from=2026-11-17&date_to=2026-11-17&page=2')->assertOk()->assertJsonPath('records.total', 21)->assertJsonCount(1, 'records.data')->assertHeader('Cache-Control', 'no-store, private');
-        $this->getJson('/security-audit/records?category=authentication&date_to=2026-11-16')->assertJsonPath('records.total', 0);
+        for ($i = 0; $i < 21; $i++) SecurityAuditLog::create(['request_id' => (string) \Illuminate\Support\Str::uuid(), 'category' => 'accounts', 'event' => 'account.updated', 'outcome' => 'success', 'method' => 'POST', 'ip_address' => '203.0.113.25', 'actor_email' => 'filter@example.com', 'occurred_at' => '2026-11-16 16:30:00']);
+        $this->getJson('/security-audit/records?category=accounts&outcome=success&search=filter@example.com&date_from=2026-11-17&date_to=2026-11-17&page=2')->assertOk()->assertJsonPath('records.total', 21)->assertJsonCount(1, 'records.data')->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/security-audit/records?category=accounts&date_to=2026-11-16')->assertJsonPath('records.total', 0);
         $this->getJson('/security-audit/records?date_from=2026-11-18&date_to=2026-11-17')->assertUnprocessable();
         $this->getJson('/security-audit/records?category=invalid')->assertUnprocessable();
-        $this->withoutVite()->get('/security-audit')->assertOk(); $this->assertSame(1, SecurityAuditLog::where('event', 'audit.viewed')->count());
-        $this->getJson('/security-audit/records')->assertOk(); $this->assertSame(1, SecurityAuditLog::where('event', 'audit.viewed')->count());
+        $this->withoutVite()->get('/security-audit')->assertOk(); $this->assertSame(0, SecurityAuditLog::where('event', 'audit.viewed')->count());
+        SecurityAuditLog::create(['request_id' => (string) \Illuminate\Support\Str::uuid(), 'category' => 'accounts',
+            'event' => 'account.created', 'outcome' => 'success', 'actor_id' => auth()->id(), 'actor_name' => auth()->user()->name,
+            'actor_email' => auth()->user()->email, 'method' => 'POST', 'occurred_at' => now()]);
+        $this->getJson('/security-audit/records?actor_id='.auth()->id())->assertOk()
+            ->assertJsonCount(1, 'actors')->assertJsonFragment(['actor_id' => auth()->id(), 'actor_name' => auth()->user()->name, 'actor_email' => auth()->user()->email])
+            ->assertJsonPath('records.total', 1)->assertJsonPath('records.data.0.event', 'account.created');
+        $this->getJson('/security-audit/records?actor_id=invalid')->assertUnprocessable();
+        $this->getJson('/security-audit/records')->assertOk(); $this->assertSame(0, SecurityAuditLog::where('event', 'audit.viewed')->count());
         $this->deleteJson('/security-audit/records/1')->assertStatus(404);
     }
 

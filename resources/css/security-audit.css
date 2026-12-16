@@ -1,0 +1,79 @@
+.admin-shell .admin-content:has(>.audit-log) {
+  height:calc(100dvh - var(--workspace-topbar-height)); min-height:440px; padding-top:clamp(14px,3vh,28px);
+}
+.admin-content:has(>.audit-log)>.dashboard-footer { padding-block:12px }
+.audit-log {
+  flex:1; min-height:0; display:flex; flex-direction:column; gap:16px;
+  color:#212529; font-size:14px; line-height:1.5;
+}
+.audit-log header,.audit-filters-bar,.audit-line,.audit-action,.audit-log footer,.audit-log nav {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+}
+.audit-log header,.audit-line,.audit-log footer { justify-content:space-between }
+.audit-log h1 { font-size:clamp(1.3rem,4vw,1.8rem); line-height:1.25; font-weight:700 }
+.audit-log header p,.audit-log footer,.audit-state { color:#6c757d }
+.audit-log header>span { background:#6c757d; color:white; padding:6px 12px; font-size:13px; line-height:1.1; font-weight:700; border-radius:8px }
+.audit-filters-bar label { position:relative; flex:1 1 200px; min-width:0 }
+.audit-filters-bar label svg { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#89939d; pointer-events:none }
+.audit-filters-bar input,.audit-filters-bar select,.audit-log button {
+  background:white; border:1px solid #ced4da; border-radius:8px; font-size:14px;
+  min-height:34px; padding:5px 10px; color:#212529;
+}
+.audit-filters-bar input { width:100%; padding-left:31px }
+.audit-filters-bar select { min-width:150px }
+.audit-log button { display:inline-flex; align-items:center; justify-content:center; gap:4px; color:#59636d; border-color:#929ba4 }
+.audit-log button:hover:not(:disabled) { background:#eef1f4 }
+.audit-log button:disabled { opacity:.45; cursor:default }
+.audit-log :is(button,input,select):focus-visible { outline:3px solid #bcd8ff; outline-offset:1px }
+.audit-card {
+  background:white; border:1px solid #e9ecef; border-radius:12px; box-shadow:0 2px 5px #0000000d;
+  display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden;
+}
+.audit-card h2 { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; padding:10px 16px; border-bottom:1px solid #e9ecef }
+.audit-card h2 svg { color:#f59e0b }
+.audit-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain }
+.audit-list:focus-visible { outline:2px solid #bcd8ff; outline-offset:-2px }
+.audit-item { display:flex; align-items:start; padding:16px; gap:16px; border-bottom:1px solid #f1f3f5 }
+.audit-avatar {
+  display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:50%;
+  background:linear-gradient(135deg,#2563eb,#7c3aed); color:white; font-weight:700; margin-top:2px;
+}
+.audit-copy { flex:1; min-width:0; overflow-wrap:anywhere }
+.audit-line { align-items:start; gap:4px }
+.audit-action { color:#6b7280; font-size:12px }
+.audit-action strong { color:#111827; font-size:14px }
+.audit-action b { color:#374151; font-weight:600 }
+.audit-action a { color:#2563eb; text-decoration:underline }
+.audit-action span { display:inline-flex; align-items:center; gap:4px; font-weight:700; padding:2px 9px; border-radius:6px; color:#2563eb; background:#eff6ff }
+.audit-action [data-section="marketing"] { color:#7c3aed; background:#f5f3ff }
+.audit-action [data-section="directory"] { color:#c2410c; background:#fff7ed }
+.audit-action [data-section="billing"] { color:#15803d; background:#f0fdf4 }
+.audit-action [data-section="notifications"] { color:#be185d; background:#fdf2f8 }
+.audit-action [data-section="automation"] { color:#0e7490; background:#ecfeff }
+.audit-line time { font-size:12px; white-space:nowrap; color:#758090 }
+.audit-copy small { display:block; font-size:11px; color:#737d8e; margin-top:1px }
+.audit-diff { margin:8px 0 0; padding-left:16px; list-style:disc; font-size:12px; color:#374151 }
+.audit-diff li { margin-bottom:2px }
+.audit-diff strong { font-weight:600 }
+.audit-old { color:#dc3030 }
+.audit-new { color:#138344 }
+.audit-arrow { color:#87919e }
+.audit-state { display:grid; justify-items:center; gap:6px; text-align:center; padding:48px 12px }
+.audit-log footer { padding:10px 16px; border-top:1px solid #e9ecef; font-size:13px }
+.audit-log nav { gap:4px }
+.audit-log nav button { min-width:32px; min-height:32px; font-size:13px; padding:0 4px }
+.audit-log nav button[aria-current="page"] { background:#ffc107; color:#191919; border-color:#ffc107 }
+@media(max-width:640px) {
+  .audit-log { gap:10px }
+  .audit-log header p { font-size:12px }
+  .audit-filters-bar label { flex-basis:100% }
+  .audit-filters-bar select { flex:1; min-width:0 }
+  .audit-filters-bar :is(input,select) { font-size:16px }
+  .audit-item { padding:12px; gap:10px }
+  .audit-avatar { width:30px; height:30px }
+  .audit-log footer { padding:8px; justify-content:center; gap:4px }
+  .audit-log nav { justify-content:center; gap:3px }
+  .audit-log nav button { min-width:28px }
+  .admin-content:has(>.audit-log)>.dashboard-footer { display:none }
+  .admin-shell .admin-content:has(>.audit-log) { padding-bottom:12px }
+}

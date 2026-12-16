@@ -38,6 +38,7 @@ class SecurityAuditObserver
             };
         }
         $metadata = ['changed_fields' => $changed];
+        if ($type === 'User') $metadata['label'] = $model->name;
         if ($passwordChanged) $metadata['password_changed'] = true;
         if ($type === 'User' && !$created && $model->wasChanged('session_version')) $metadata['sessions_revoked'] = true;
         if (str_ends_with($type, 'Payment')) $metadata['proof_uploaded'] = (bool) $model->proof_path;

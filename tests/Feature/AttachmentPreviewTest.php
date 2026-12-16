@@ -48,7 +48,7 @@ class AttachmentPreviewTest extends TestCase
             $this->assertSame($this->pdf(), $response->streamedContent());
             $this->get($url)->assertOk()->assertDownload();
         }
-        $this->assertSame(count($routes), SecurityAuditLog::where('event', 'attachment.preview_requested')->count());
+        $this->assertSame(0, SecurityAuditLog::where('event', 'attachment.preview_requested')->count());
         $this->assertSame(count($routes), SecurityAuditLog::where('event', 'attachment.download_requested')->count());
         $this->assertStringNotContainsString('private/proof.pdf', SecurityAuditLog::all()->toJson());
     }
@@ -80,7 +80,7 @@ class AttachmentPreviewTest extends TestCase
         $this->assertSame(0, SecurityAuditLog::where('event', 'attachment.preview_requested')->count());
     }
 
-    public function test_revision_previews_are_authenticated_scoped_and_audited_without_exposing_paths(): void
+    public function test_revision_previews_are_authenticated_scoped_and_excluded_from_activity(): void
     {
         $record = $this->record('water'); Storage::disk('local')->put('private/archived.pdf', $this->pdf());
         $event = RequestRevision::create(['module' => 'water', 'request_id' => $record->id, 'user_id' => $record->created_by,
@@ -92,7 +92,6 @@ class AttachmentPreviewTest extends TestCase
         $this->getJson(route('request-revisions.attachment', [$event, 'invalid']).'?preview=1')->assertNotFound();
         $this->getJson(route('request-revisions.attachment', [$event, 'after']).'?preview=1')->assertNotFound();
         $this->getJson('/rental/'.$record->id.'/attachment?preview=1')->assertNotFound();
-        $audit = SecurityAuditLog::where('event', 'attachment.preview_requested')->firstOrFail();
-        $this->assertSame('water', $audit->module); $this->assertSame('before', $audit->metadata['side']);
+        $this->assertDatabaseMissing('security_audit_logs', ['event' => 'attachment.preview_requested']);
     }
 }
