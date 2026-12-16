@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Download, FilePlus2, ImagePlus, Italic, Link2, List, ListOrdered, Maximize2, Minimize2, Printer, Redo2, Scaling, Save, Strikethrough, Table2, Underline, Undo2 } from 'lucide-react';
 import { post, type AppData } from '@/lib/auth';
 import { showError } from '@/lib/alerts';
-import MarketingMemoRegistry, { memoUrl } from './marketing-memo-registry';
+import MarketingMemoRegistry, { memoUrl, newMemoUrl } from './marketing-memo-registry';
 import { cleanPastedContent, editTable, spreadsheetText } from './memo-table-editing';
 import '../../css/marketing-documents.css';
 import { Move, Trash2, WrapText } from 'lucide-react';
@@ -710,8 +710,7 @@ function MemoEditor({ data }: { data: AppData }) {
   }
   function toolbarButton(label:string,icon:ReactNode,action:()=>void) { return <button type="button" className="memo-tool-button" aria-label={label} title={label} onMouseDown={e=>e.preventDefault()} onClick={action}>{icon}</button>; }
   function newMemo() {
-    const token = Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16)).join('-');
-    window.location.assign(memoUrl(data, { fresh: '1', draft: token }));
+    window.location.assign(newMemoUrl(data));
   }
   return <section className="marketing-doc-editor" data-full-view={fullView || undefined}>
   <div className="memo-editor-header">
@@ -722,7 +721,7 @@ function MemoEditor({ data }: { data: AppData }) {
     </div>
     <div className="memo-appbar-actions">
       <span className={`memo-save-status ${status.includes('failed')?'memo-save-error':''}`}><i/>{status}</span>
-      <a className="memo-appbar-button" href={memoUrl(data, { registry: '1' })}>Memo Registry</a>
+      <a className="memo-appbar-button" href={memoUrl(data, { registry: '1' })}>Memos</a>
       <button type="button" className="memo-appbar-button" disabled={busy} onClick={newMemo}><FilePlus2 size={15}/>New memo</button>
       <button type="button" className="memo-appbar-button" disabled={busy} onClick={() => void createPdf(false)}><Download size={15}/>Download PDF</button>
       <button type="button" className="memo-save-button" disabled={!hasChanges || isSaving || busy || conflict} aria-busy={isSaving || undefined} onClick={() => void save()}><Save size={15}/>{isSaving ? 'Saving…' : 'Save'}</button>

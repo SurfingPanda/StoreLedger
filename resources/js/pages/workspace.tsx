@@ -55,10 +55,10 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
   const [sidebar, setSidebar] = useState(false);
   const name = data.user?.name.split(' ')[0] || 'User';
   const marketing = data.user?.role === 'marketing';
-  const marketingTitle = data.memoRegistry ? 'Memo Registry' : ({
+  const marketingTitle = data.memoRegistry ? 'Memos' : ({
     'marketing-document-create': 'Create memo',
     'marketing-calendar': 'Activity Calendar',
-    'marketing-memos': 'Memo Registry',
+    'marketing-memos': 'Memos',
     'marketing-barcodes': 'Barcode Generator',
     settings: 'My account',
   } as Record<string, string>)[data.page] ?? 'Dashboard';
@@ -87,7 +87,7 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
         <a href={data.urls.marketingDashboard} title="Dashboard" aria-label="Dashboard" className={`nav-item ${data.page === 'marketing-workspace' ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-workspace' ? 'page' : undefined}><LayoutDashboard size={18} /><span className="nav-label">Dashboard</span></a>
         <a href={data.urls.marketingCalendar} title="Activity Calendar" aria-label="Activity Calendar" className={`nav-item ${data.page === 'marketing-calendar' ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-calendar' ? 'page' : undefined}><CalendarDays size={18} /><span className="nav-label">Activity Calendar</span></a>
         <a href={data.urls.marketingCreate} title="Create Memo" aria-label="Create Memo" className={`nav-item ${(data.page === 'marketing-document-create' && !data.memoRegistry) ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-document-create' && !data.memoRegistry ? 'page' : undefined}><FilePlus2 size={18} aria-hidden="true" /><span className="nav-label">Create Memo</span></a>
-        <a href={memoUrl(data, { registry: '1' })} title="Memo Registry" aria-label="Memo Registry" className={`nav-item ${data.memoRegistry ? 'nav-active' : ''}`} aria-current={data.memoRegistry ? 'page' : undefined}><FolderOpen size={18} aria-hidden="true" /><span className="nav-label">Memo Registry</span></a></> : <>
+        <a href={memoUrl(data, { registry: '1' })} title="Memos" aria-label="Memos" className={`nav-item ${data.memoRegistry ? 'nav-active' : ''}`} aria-current={data.memoRegistry ? 'page' : undefined}><FolderOpen size={18} aria-hidden="true" /><span className="nav-label">Memos</span></a></> : <>
         <p className="nav-caption">WORKSPACE</p>
         <button className={`nav-item ${active === 'All modules' && data.page === 'dashboard' ? 'nav-active' : ''}`} aria-current={active === 'All modules' && data.page === 'dashboard' ? 'page' : undefined} title="Dashboard" aria-label="Dashboard" onClick={() => navigate('All modules')}><LayoutDashboard size={18} /><span className="nav-label">Dashboard</span></button>
         <a href={data.urls.directory} title="Stores & suppliers" aria-label="Stores & suppliers" className={`nav-item ${data.page === 'directory' ? 'nav-active' : ''}`} aria-current={data.page === 'directory' ? 'page' : undefined}><Building2 size={18} /><span className="nav-label">Stores & suppliers</span></a>

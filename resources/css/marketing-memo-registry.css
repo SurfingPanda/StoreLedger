@@ -89,37 +89,13 @@
   box-shadow: 0 4px 16px #1b336c08;
 }
 
-.memo-registry-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  padding: 4px clamp(12px, 1.4vw, 22px) 0;
-  border-bottom: 1px solid var(--registry-line);
-}
-
-.memo-registry-tabs button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 48px;
-  padding: 0 4px;
-  border-bottom: 2px solid transparent;
-  color: var(--registry-muted);
+.memo-recovery { border-bottom: 1px solid var(--registry-line); }
+.memo-recovery summary {
+  padding: 12px clamp(12px, 1.4vw, 22px);
+  color: var(--registry-blue);
   font-size: .85rem;
-  font-weight: 650;
-}
-
-.memo-registry-tabs button:is(:hover, [aria-pressed="true"]) { color: var(--registry-blue); }
-.memo-registry-tabs button[aria-pressed="true"] { border-color: var(--registry-blue); }
-
-.memo-registry-count {
-  min-width: 22px;
-  padding: 2px 5px;
-  border-radius: 99px;
-  background: #eef2f9;
-  color: inherit;
-  font-size: .72rem;
-  text-align: center;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .memo-registry-toolbar {
@@ -209,7 +185,6 @@
 }
 
 .memo-registry-table :is(td, th):first-child { padding-left: clamp(12px, 1.4vw, 22px); }
-.memo-registry-table :is(td, th):last-child { padding-right: clamp(12px, 1.4vw, 22px); text-align: right; }
 .memo-registry-table tbody tr:hover { background: #f8faff; }
 
 .memo-registry-title,
@@ -268,6 +243,7 @@
 }
 
 .memo-registry-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.memo-registry-action-cell .memo-registry-actions { justify-content: center; }
 .memo-registry-action-cell button {
   display: grid;
   flex: none;
@@ -293,7 +269,6 @@
   text-align: center;
 }
 
-.memo-registry-tabs + .memo-registry-empty { border-top: 0; }
 .memo-registry-empty .memo-registry-heading-icon { margin-bottom: 5px; background: #f0f4ff; }
 .memo-registry-empty p { margin: 0; color: var(--registry-ink); font-size: 1rem; font-weight: 700; }
 
@@ -385,7 +360,6 @@
   .memo-registry-pages { grid-column: 1 / -1; justify-self: center; }
 }
 
-.memo-registry-action-cell .memo-publish,
 .memo-action-menu button {
   display: flex;
   align-items: center;
@@ -396,8 +370,6 @@
   font-size: .8rem;
   font-weight: 600;
 }
-.memo-registry-action-cell .memo-publish { background: #137354; border-color: #137354; color: white; }
-.memo-registry-action-cell .memo-publish:enabled:hover { background: #0c5a40; color: white; border-color: #0c5a40; }
 .memo-action-menu {
   position: fixed;
   inset: auto;

@@ -73,7 +73,7 @@ export default function MarketingDashboard({ data }: { data: AppData }) {
       <section className="marketing-dashboard-recent" aria-labelledby="marketing-recent-heading">
         <header className="marketing-dashboard-panel-heading">
           <h2 id="marketing-recent-heading">Recent memos</h2>
-          <a href={registry}>Memo Registry <ArrowRight size={16} aria-hidden="true" /></a>
+          <a href={registry}>Memos <ArrowRight size={16} aria-hidden="true" /></a>
         </header>
         {dashboard.recentMemos.length ? <ul>
           {dashboard.recentMemos.map(memo => <li key={memo.id}>
