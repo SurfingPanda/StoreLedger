@@ -37,6 +37,7 @@ export type AppData = {
   };
   memoSearch?: string;
   memoSort?: 'updated' | 'oldest' | 'title';
+  memoStatusFilter?: MemoStatus | '';
   memoStatuses?: Record<MemoStatus, string>;
   renewalId?: number;
   email: string;

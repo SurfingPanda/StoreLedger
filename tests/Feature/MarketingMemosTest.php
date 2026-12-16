@@ -87,10 +87,13 @@ class MarketingMemosTest extends TestCase
             $memo = new MarketingDocument([
                 'user_id' => $author->id, 'title' => sprintf('Campaign %02d', $number), 'content' => '<p>Memo</p>',
             ]);
-            $memo->forceFill(['updated_at' => now()->addMinutes($number)])->save();
+            $memo->forceFill([
+                'updated_at' => now()->addMinutes($number),
+                'status' => $number === 1 ? 'draft' : 'published',
+            ])->save();
         }
-        MarketingDocument::create(['user_id' => $other->id, 'title' => 'Campaign 00', 'content' => '<p>Private</p>']);
-        MarketingDocument::create(['user_id' => $author->id, 'title' => 'Unrelated memo', 'content' => '<p>Memo</p>']);
+        MarketingDocument::create(['user_id' => $other->id, 'title' => 'Campaign 00', 'content' => '<p>Private</p>', 'status' => 'published']);
+        MarketingDocument::create(['user_id' => $author->id, 'title' => 'Unrelated memo', 'content' => '<p>Memo</p>', 'status' => 'published']);
 
         $query = ['registry' => 1, 'q' => 'Campaign', 'sort' => 'title', 'per_page' => 10];
         $response = $this->actingAs($author)->withoutVite()->get(route('marketing.memo.create', $query))
@@ -102,8 +105,16 @@ class MarketingMemosTest extends TestCase
         $this->get($registry->nextPageUrl())->assertOk()
             ->assertViewHas('appData.memoRegistry', fn ($memos) => $memos->pluck('title')->all() === ['Campaign 11', 'Campaign 12']);
 
-        $this->get(route('marketing.memo.create', array_replace($query, ['sort' => 'unknown', 'per_page' => 1000])))->assertOk()
+        $published = $this->get(route('marketing.memo.create', $query + ['status' => 'published']))
+            ->assertOk()->assertViewHas('appData.memoStatusFilter', 'published')->viewData('appData')['memoRegistry'];
+        $this->assertSame(11, $published->total());
+        $this->assertSame('Campaign 02', $published->first()->title);
+        $this->get($published->nextPageUrl())->assertOk()->assertViewHas('appData.memoStatusFilter', 'published')
+            ->assertViewHas('appData.memoRegistry', fn ($memos) => $memos->pluck('title')->all() === ['Campaign 12']);
+
+        $this->get(route('marketing.memo.create', array_replace($query, ['sort' => 'unknown', 'status' => 'unknown', 'per_page' => 1000])))->assertOk()
             ->assertViewHas('appData.memoSort', 'updated')
+            ->assertViewHas('appData.memoStatusFilter', '')
             ->assertViewHas('appData.memoRegistry', fn ($memos) => $memos->perPage() === 25 && $memos->first()->title === 'Campaign 12');
     }
 

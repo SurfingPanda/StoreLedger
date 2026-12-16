@@ -60,6 +60,7 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
     'marketing-calendar': 'Activity Calendar',
     'marketing-memos': 'Memo Registry',
     'marketing-barcodes': 'Barcode Generator',
+    settings: 'My account',
   } as Record<string, string>)[data.page] ?? 'Dashboard';
   const roleLabel = ({ admin: 'Admin', accounting: 'Accounting', finance: 'Finance', it: 'IT', rso: 'RSO', marketing: 'Marketing' } as Record<string, string>)[data.user?.role ?? ''] ?? 'Team';
   function navigate(module: Module) { const urls: Record<Module, string> = { 'All modules': data.urls.dashboard, Rental: data.urls.rental, Electricity: data.urls.electricity, Water: data.urls.water, 'UTAK POS': data.urls.pos }; window.location.assign(urls[module]); }
@@ -110,11 +111,12 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
         <div className="topbar-actions"><span className="admin-access"><ShieldCheck size={14} />{roleLabel} access</span><span className="topbar-separator" /><WorkspaceMenus data={data} roleLabel={roleLabel} busy={busy} logout={logout} /></div></header>
       <div className="workspace-scroll-region" id="workspace-scroll-region" tabIndex={-1} aria-label="Workspace content">
       <main className="admin-content">
-        {marketing ? (data.page === 'marketing-workspace' ? <MarketingDashboard data={data} /> : data.page === 'marketing-calendar' ? <MarketingCalendar data={data} search={calendarSearch} /> : data.page === 'marketing-document-create' ? <MarketingMemoEditor data={data} />
+        {data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} />
+          : marketing ? (data.page === 'marketing-workspace' ? <MarketingDashboard data={data} /> : data.page === 'marketing-calendar' ? <MarketingCalendar data={data} search={calendarSearch} /> : data.page === 'marketing-document-create' ? <MarketingMemoEditor data={data} />
           : data.page === 'marketing-memos' ? <MarketingMemoContent />
           : data.page === 'marketing-barcodes' && data.barcodePrefixes && data.barcodeCategories
             ? <MarketingBarcodes data={{ urls: data.urls, barcodePrefixes: data.barcodePrefixes, barcodeCategories: data.barcodeCategories }} />
-            : null) : (data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />)}
+            : null) : (data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />)}
         {error && <div className="form-alert" role="alert">{error}</div>}
         {!marketing && <footer className="dashboard-footer"><span>BW Superbakeshop · Rental & renewal management</span><span>One workspace. Every detail accounted for.</span></footer>}
       </main>
