@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ArrowDownUp, ChevronLeft, ChevronRight, Ellipsis, FileText, Plus, Search, X } from 'lucide-react';
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, FolderOpen, Laptop, Pencil, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { post, RequestError, type AppData, type MemoStatus, type RegistryMemo } from '@/lib/auth';
 import '../../css/marketing-memo-registry.css';
 
-const updatedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const updatedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const updatedTime = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 type EditAction = 'rename' | 'details';
 
 export function memoUrl(data: AppData, query: Record<string, string>) {
@@ -16,6 +17,7 @@ export function memoUrl(data: AppData, query: Record<string, string>) {
 export default function MarketingMemoRegistry({ data }: { data: AppData }) {
   const registry = data.memoRegistry!;
   const sort = data.memoSort ?? 'updated';
+  const statusFilter = data.memoStatusFilter ?? '';
   const statuses = data.memoStatuses!;
   const author = data.user?.name ?? '';
   const initials = author.trim().split(/\s+/).slice(0, 2)
@@ -43,7 +45,10 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
   const [tags, setTags] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const registryQuery = { registry: '1', q: data.memoSearch ?? '', sort, per_page: String(registry.per_page) };
+  const registryQuery = { registry: '1', q: data.memoSearch ?? '', status: statusFilter, sort, per_page: String(registry.per_page) };
+  const filtered = Boolean(data.memoSearch || statusFilter);
+  const createUrl = memoUrl(data, { fresh: '1' });
+  const resetUrl = memoUrl(data, { ...registryQuery, q: '', status: '' });
   const page = Math.min(registry.current_page, registry.last_page);
   const pages = [...new Set([1, page - 1, page, page + 1, registry.last_page])]
     .filter(number => number >= 1 && number <= registry.last_page).sort((a, b) => a - b);
@@ -76,102 +81,131 @@ export default function MarketingMemoRegistry({ data }: { data: AppData }) {
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = String(new FormData(event.currentTarget).get('q') ?? '').trim();
-    window.location.assign(memoUrl(data, { ...registryQuery, q: value }));
+    const fields = new FormData(event.currentTarget);
+    window.location.assign(memoUrl(data, {
+      ...registryQuery,
+      q: String(fields.get('q') ?? '').trim(),
+      status: String(fields.get('status') ?? ''),
+      sort: String(fields.get('sort') ?? sort),
+    }));
   }
 
   return <section className="memo-registry">
     <header className="memo-registry-header">
-      <div>
-        <h1>Memo Registry</h1>
-        <p>{showDrafts ? `${drafts.length} ${drafts.length === 1 ? 'draft' : 'drafts'} on this device`
-          : `${registry.total} ${data.memoSearch ? 'matching' : 'saved'} ${registry.total === 1 ? 'memo' : 'memos'}`}</p>
+      <div className="memo-registry-heading">
+        <span className="memo-registry-heading-icon"><FolderOpen size={25} aria-hidden="true" /></span>
+        <div>
+          <h1>Memo Registry</h1>
+          <p>{showDrafts ? `${drafts.length} ${drafts.length === 1 ? 'draft' : 'drafts'} on this device`
+            : `${registry.total} ${filtered ? 'matching' : 'saved'} ${registry.total === 1 ? 'memo' : 'memos'}`}</p>
+        </div>
       </div>
-      <div className="memo-registry-toolbar">
-        {!showDrafts && <>
-          <form className="memo-registry-search" onSubmit={search} role="search">
-            <button type="submit" aria-label="Search" title="Search"><Search size={16} aria-hidden="true" /></button>
+      <a className="memo-registry-create memo-save-button" href={createUrl}><Plus size={18} aria-hidden="true" /> New memo</a>
+    </header>
+
+    {error && editing === null && <p className="memo-registry-error" role="alert">{error}</p>}
+
+    <div className="memo-registry-card">
+      <div className="memo-registry-tabs" role="group" aria-label="Memo source">
+        <button type="button" aria-pressed={!showDrafts} onClick={() => setShowDrafts(false)}><FileText size={16} aria-hidden="true" /> Saved memos</button>
+        <button type="button" aria-pressed={showDrafts} onClick={() => setShowDrafts(true)}><Laptop size={16} aria-hidden="true" /> Device drafts <span className="memo-registry-count">{drafts.length}</span></button>
+      </div>
+
+      {showDrafts ? (drafts.length > 0 ? <ul className="memo-local-drafts">{drafts.map(draft => <li key={draft.id}>
+        <a href={memoUrl(data, /^\d+$/.test(draft.id) ? { memo: draft.id } : { fresh: '1', draft: draft.id })}>
+          <span className="memo-registry-file"><FileText size={16} aria-hidden="true" /></span>
+          <span>{draft.title}</span><ChevronRight size={16} className="memo-registry-draft-arrow" aria-hidden="true" />
+        </a>
+      </li>)}</ul> : <div className="memo-registry-empty">
+        <span className="memo-registry-heading-icon"><Laptop size={23} aria-hidden="true" /></span>
+        <p>No drafts on this device</p>
+        <span>Drafts from this browser appear here.</span>
+      </div>) : <>
+        <form className="memo-registry-toolbar" onSubmit={search} role="search" aria-label="Find saved memos">
+          <div className="memo-registry-search">
+            <button type="submit" aria-label="Search" title="Search"><Search size={17} aria-hidden="true" /></button>
             <input name="q" inputMode="search" aria-label="Search memo titles" placeholder="Search memo titles…" defaultValue={data.memoSearch} maxLength={120} />
             {data.memoSearch && <a href={memoUrl(data, { ...registryQuery, q: '' })} aria-label="Clear search" title="Clear search"><X size={15} aria-hidden="true" /></a>}
-          </form>
-          <label className="memo-registry-sort">
+          </div>
+          <label className="memo-registry-select">
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            <select name="status" aria-label="Filter by status" defaultValue={statusFilter} onChange={event => event.currentTarget.form?.requestSubmit()}>
+              <option value="">All statuses</option>
+              {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <ChevronDown size={14} aria-hidden="true" />
+          </label>
+          <label className="memo-registry-select">
             <ArrowDownUp size={15} aria-hidden="true" />
-            <select aria-label="Sort memos" value={sort} onChange={event => window.location.assign(memoUrl(data, { ...registryQuery, sort: event.target.value }))}>
-              <option value="updated">Last updated</option>
+            <select name="sort" aria-label="Sort memos" defaultValue={sort} onChange={event => event.currentTarget.form?.requestSubmit()}>
+              <option value="updated">Newest updated</option>
               <option value="oldest">Oldest updated</option>
               <option value="title">Title A–Z</option>
             </select>
+            <ChevronDown size={14} aria-hidden="true" />
           </label>
-        </>}
-        <a className="memo-save-button" href={data.urls.marketingCreate}><Plus size={16} aria-hidden="true" /> New memo</a>
-      </div>
-    </header>
+          {filtered && <a className="memo-registry-reset" href={resetUrl}>Clear filters</a>}
+        </form>
 
-    {drafts.length > 0 && <div className="memo-registry-tabs" role="group" aria-label="Memo source">
-      <button type="button" aria-pressed={!showDrafts} onClick={() => setShowDrafts(false)}>Saved memos</button>
-      <button type="button" aria-pressed={showDrafts} onClick={() => setShowDrafts(true)}>Drafts on this device</button>
-    </div>}
-    {error && editing === null && <p className="memo-registry-error" role="alert">{error}</p>}
-
-    {showDrafts ? <div className="memo-registry-card">
-      <ul className="memo-local-drafts">{drafts.map(draft => <li key={draft.id}>
-        <a href={memoUrl(data, /^\d+$/.test(draft.id) ? { memo: draft.id } : { fresh: '1', draft: draft.id })}>
-          <FileText size={16} aria-hidden="true" /> {draft.title}
-        </a>
-      </li>)}</ul>
-    </div> : <div className="memo-registry-card">
-      <div className="memo-registry-scroll" tabIndex={0} role="region" aria-label="Saved memos">
-        <table className="memo-registry-table">
-          <thead><tr>
-            <th scope="col">Title</th><th scope="col">Status</th><th scope="col">Tags</th>
-            <th scope="col">Last Updated</th><th scope="col">Author</th><th scope="col">Actions</th>
-          </tr></thead>
-          <tbody>
-            {registry.data.map(memo => <tr key={memo.id}>
-              <th scope="row"><a href={memoUrl(data, { memo: String(memo.id) })}>{memo.title}</a></th>
-              <td><span className="memo-registry-status" data-status={memo.status}>{statuses[memo.status]}</span></td>
-              <td>{memo.tags?.length ? <ul className="memo-registry-tags" aria-label="Memo tags">
-                {memo.tags.map(tag => <li key={tag}>{tag}</li>)}
-              </ul> : <span className="memo-registry-dash">—</span>}</td>
-              <td><time dateTime={memo.updated_at}>{updatedDate.format(new Date(memo.updated_at))}</time></td>
-              <td><span className="memo-registry-author" title={author}>
-                <span className="memo-registry-avatar" aria-hidden="true">{initials}</span><span className="sr-only">{author}</span>
-              </span></td>
-              <td><div className="memo-registry-actions">
-                <button className="memo-appbar-button" type="button" aria-label={`Rename ${memo.title}`} disabled={busy}
-                  onClick={event => editMemo(memo, 'rename', event.currentTarget)}>Rename</button>
-                <button className="memo-appbar-button" type="button" aria-label={`Duplicate ${memo.title}`} disabled={busy} onClick={() => void change(memo.id, 'duplicate')}>Duplicate</button>
-                <button className="memo-appbar-button memo-registry-more" type="button" aria-haspopup="dialog" title="Edit memo details"
-                  aria-label={`Edit status and tags for ${memo.title}`} disabled={busy}
-                  onClick={event => editMemo(memo, 'details', event.currentTarget)}><Ellipsis size={16} aria-hidden="true" /></button>
-              </div></td>
-            </tr>)}
-            {!registry.data.length && <tr><td colSpan={6}>
-              <div className="memo-registry-empty"><FileText size={24} aria-hidden="true" />
-                <p>{registry.total > 0 ? 'No memos on this page.' : data.memoSearch ? 'No memos match your search.' : 'Your saved memos will appear here.'}</p>
-              </div>
-            </td></tr>}
-          </tbody>
-        </table>
-      </div>
-      {registry.total > 0 && <footer className="memo-registry-footer">
-        <span>{registry.from !== null && registry.to !== null
-          ? `Showing ${registry.from}–${registry.to} of ${registry.total}` : `${registry.total} memos`}</span>
-        {registry.last_page > 1 && <nav className="memo-registry-pages" aria-label="Memo pages">
-          {registry.prev_page_url && <a href={registry.prev_page_url} aria-label="Previous page"><ChevronLeft size={15} aria-hidden="true" /></a>}
-          {pages.map((number, index) => <span key={number}>
-            {index > 0 && number - pages[index - 1] > 1 && <span className="memo-registry-page-gap" aria-hidden="true">…</span>}
-            <a href={memoUrl(data, { ...registryQuery, page: String(number) })} aria-current={number === registry.current_page ? 'page' : undefined}>
-              {number}
-            </a>
-          </span>)}
-          {registry.next_page_url && <a href={registry.next_page_url} aria-label="Next page"><ChevronRight size={15} aria-hidden="true" /></a>}
-        </nav>}
-        <select aria-label="Rows per page" value={registry.per_page} onChange={event => window.location.assign(memoUrl(data, { ...registryQuery, per_page: event.target.value }))}>
-          {[10, 25, 50].map(count => <option key={count} value={count}>Show {count} rows</option>)}
-        </select>
-      </footer>}
-    </div>}
+        {registry.data.length > 0 ? <div className="memo-registry-scroll">
+          <table className="memo-registry-table" aria-label="Saved memos" role="table">
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader" aria-sort={sort === 'title' ? 'ascending' : undefined}>Memo title</th>
+              <th scope="col" role="columnheader">Status</th><th scope="col" role="columnheader">Tags</th>
+              <th scope="col" role="columnheader" aria-sort={sort === 'title' ? undefined : sort === 'oldest' ? 'ascending' : 'descending'}>Last updated</th>
+              <th scope="col" role="columnheader">Author</th><th scope="col" role="columnheader">Actions</th>
+            </tr></thead>
+            <tbody role="rowgroup">
+              {registry.data.map(memo => <tr key={memo.id} role="row">
+                <th scope="row" role="rowheader"><a className="memo-registry-title" href={memoUrl(data, { memo: String(memo.id) })}>
+                  <span className="memo-registry-file"><FileText size={16} aria-hidden="true" /></span><span>{memo.title}</span>
+                </a></th>
+                <td role="cell" className="memo-registry-status-cell"><span className="memo-registry-status" data-status={memo.status}>{statuses[memo.status]}</span></td>
+                <td role="cell" className="memo-registry-tags-cell" data-empty={!memo.tags?.length}>{memo.tags?.length ? <ul className="memo-registry-tags" aria-label="Memo tags">
+                  {memo.tags.map(tag => <li key={tag}>{tag}</li>)}
+                </ul> : <span className="memo-registry-dash" aria-label="No tags">—</span>}</td>
+                <td role="cell" className="memo-registry-updated"><time dateTime={memo.updated_at}>
+                  <span>{updatedDate.format(new Date(memo.updated_at))}</span><span>{updatedTime.format(new Date(memo.updated_at))}</span>
+                </time></td>
+                <td role="cell" className="memo-registry-author-cell"><span className="memo-registry-author">
+                  <span className="memo-registry-avatar" aria-hidden="true">{initials}</span><span>{author}</span>
+                </span></td>
+                <td role="cell" className="memo-registry-action-cell"><div className="memo-registry-actions">
+                  <button type="button" title="Rename" aria-label={`Rename ${memo.title}`} aria-haspopup="dialog" disabled={busy}
+                    onClick={event => editMemo(memo, 'rename', event.currentTarget)}><Pencil size={16} aria-hidden="true" /></button>
+                  <button type="button" title="Duplicate" aria-label={`Duplicate ${memo.title}`} disabled={busy}
+                    onClick={() => void change(memo.id, 'duplicate')}><Copy size={16} aria-hidden="true" /></button>
+                  <button type="button" title="Edit status and tags" aria-label={`Edit status and tags for ${memo.title}`} aria-haspopup="dialog" disabled={busy}
+                    onClick={event => editMemo(memo, 'details', event.currentTarget)}><SlidersHorizontal size={16} aria-hidden="true" /></button>
+                </div></td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div> : <div className="memo-registry-empty">
+          <span className="memo-registry-heading-icon">{filtered ? <Search size={23} aria-hidden="true" /> : <FileText size={23} aria-hidden="true" />}</span>
+          <p>{registry.total > 0 ? 'No memos on this page' : filtered ? 'No matching memos' : 'No saved memos yet'}</p>
+          {registry.total > 0 ? <a href={memoUrl(data, registryQuery)}>Back to first page</a>
+            : filtered ? <span>Try another title or status.</span> : <a href={createUrl}>Create your first memo</a>}
+        </div>}
+        {registry.total > 0 && <footer className="memo-registry-footer">
+          <span>{registry.from !== null && registry.to !== null
+            ? `Showing ${registry.from}–${registry.to} of ${registry.total}` : `${registry.total} memos`}</span>
+          {registry.last_page > 1 && <nav className="memo-registry-pages" aria-label="Memo pages">
+            {registry.prev_page_url && <a href={registry.prev_page_url} aria-label="Previous page"><ChevronLeft size={15} aria-hidden="true" /></a>}
+            {pages.map((number, index) => <span key={number}>
+              {index > 0 && number - pages[index - 1] > 1 && <span className="memo-registry-page-gap" aria-hidden="true">…</span>}
+              <a href={memoUrl(data, { ...registryQuery, page: String(number) })} aria-current={number === registry.current_page ? 'page' : undefined}>
+                {number}
+              </a>
+            </span>)}
+            {registry.next_page_url && <a href={registry.next_page_url} aria-label="Next page"><ChevronRight size={15} aria-hidden="true" /></a>}
+          </nav>}
+          <select aria-label="Rows per page" value={registry.per_page} onChange={event => window.location.assign(memoUrl(data, { ...registryQuery, per_page: event.target.value }))}>
+            {[10, 25, 50].map(count => <option key={count} value={count}>Show {count} rows</option>)}
+          </select>
+        </footer>}
+      </>}
+    </div>
 
     <Dialog open={editing !== null} onOpenChange={open => { if (!open && !busy) setEditing(null); }}>
       {editing && <DialogContent className="memo-registry-edit" showClose={false} aria-describedby={undefined}

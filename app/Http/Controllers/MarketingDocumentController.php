@@ -75,9 +75,12 @@ class MarketingDocumentController extends Controller
             $search = trim($request->string('q')->limit(120)->toString());
             $sort = $request->query('sort');
             $sort = in_array($sort, ['oldest', 'title'], true) ? $sort : 'updated';
+            $status = $request->query('status');
+            $status = is_string($status) && array_key_exists($status, MarketingDocument::STATUSES) ? $status : '';
             $perPage = $request->integer('per_page', 25);
             $perPage = in_array($perPage, [10, 25, 50], true) ? $perPage : 25;
-            $memos = $owned->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'));
+            $memos = $owned->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$search.'%'))
+                ->when($status !== '', fn ($query) => $query->where('status', $status));
             $memos = match ($sort) {
                 'oldest' => $memos->orderBy('updated_at')->orderBy('id'),
                 'title' => $memos->orderBy('title')->orderBy('id'),
@@ -88,6 +91,7 @@ class MarketingDocumentController extends Controller
                 'memoRegistry' => $memos->paginate($perPage, ['id', 'title', 'updated_at', 'status', 'tags'])->withQueryString(),
                 'memoSearch' => $search,
                 'memoSort' => $sort,
+                'memoStatusFilter' => $status,
                 'memoStatuses' => MarketingDocument::STATUSES,
             ]);
         }
