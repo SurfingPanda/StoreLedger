@@ -160,6 +160,9 @@ class SecurityAuditTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         for ($i = 0; $i < 21; $i++) SecurityAuditLog::create(['request_id' => (string) \Illuminate\Support\Str::uuid(), 'category' => 'accounts', 'event' => 'account.updated', 'outcome' => 'success', 'method' => 'POST', 'ip_address' => '203.0.113.25', 'actor_email' => 'filter@example.com', 'occurred_at' => '2026-11-16 16:30:00']);
         $this->getJson('/security-audit/records?category=accounts&outcome=success&search=filter@example.com&date_from=2026-11-17&date_to=2026-11-17&page=2')->assertOk()->assertJsonPath('records.total', 21)->assertJsonCount(1, 'records.data')->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/security-audit/records?category=accounts&search=filter@example.com&per_page=5&page=2')->assertOk()
+            ->assertJsonPath('records.total', 21)->assertJsonPath('records.current_page', 2)->assertJsonPath('records.last_page', 5)
+            ->assertJsonPath('records.from', 6)->assertJsonPath('records.to', 10)->assertJsonCount(5, 'records.data');
         $this->getJson('/security-audit/records?category=accounts&date_to=2026-11-16')->assertJsonPath('records.total', 0);
         $this->getJson('/security-audit/records?date_from=2026-11-18&date_to=2026-11-17')->assertUnprocessable();
         $this->getJson('/security-audit/records?category=invalid')->assertUnprocessable();
