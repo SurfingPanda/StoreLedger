@@ -3,7 +3,6 @@
 namespace App\Observers;
 
 use App\Models\MarketingActivity;
-use App\Models\MarketingBarcode;
 use App\Models\MarketingDocument;
 use App\Models\MarketingMemo;
 use App\Services\SecurityAudit;
@@ -25,7 +24,6 @@ class MarketingAuditObserver
             MarketingMemo::class => ['memo', 'subject', ['subject', 'memo_number', 'issue_date', 'status'],
                 ['recipient', 'sender', 'body', 'product_table', 'activity_sections', 'month_code', 'page_number']],
             MarketingActivity::class => ['activity', 'title', ['title', 'activity_date', 'activity_type', 'starts_at', 'ends_at', 'location'], ['notes']],
-            MarketingBarcode::class => ['barcode', 'label', ['label', 'barcode_value', 'product_id', 'category'], []],
         };
         $before = $action === 'created' ? [] : $model->only($fields);
         $after = $action === 'deleted' ? [] : $model->only($fields);

@@ -17,12 +17,10 @@ export type MarketingActivity = {
 
 export type AppData = {
   assets: { mascot: string; logo: string; memoLogo: string; directoryModalSheet: string; directoryDashboardSheet: string; directoryStorefront: string; usersAccessIllustration: string; rentalIllustration: string; electricityIllustration: string; waterIllustration: string; posIllustration: string; internetIllustration: string };
-  page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'marketing-calendar' | 'marketing-memos' | 'marketing-barcodes' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
+  page: 'landing' | 'marketing-document-create' | 'marketing-workspace' | 'marketing-calendar' | 'marketing-memos' | 'security-audit' | 'automation-health' | 'directory' | 'login' | 'forgot-password' | 'reset-password' | 'dashboard' | 'utak-pos' | 'pos-voucher' | 'internet-soa' | 'internet-voucher' | 'electricity' | 'rental' | 'water' | 'water-voucher' | 'electricity-voucher' | 'rental-voucher' | 'settings' | 'users';
   marketingDocument?: { id: number; title: string; content: string; revision: string; updated_at: string } | null;
   marketingCalendar?: { month: string; today: string; activities: MarketingActivity[]; activityTypes: string[] };
   marketingDashboard?: { savedCount: number; updatedThisMonth: number; recentMemos: SavedMemo[]; activityWeeks: MarketingActivityWeek[] };
-  barcodePrefixes?: Record<'bw' | 'asset', string>;
-  barcodeCategories?: Record<string, string>;
   marketingStarterPassword?: string;
   memoRegistry?: {
     data: RegistryMemo[];
@@ -45,7 +43,7 @@ export type AppData = {
   token: string;
   user: { name: string; email: string; role: string } | null;
   canCreateDirectoryEntries: boolean;
-  urls: Record<'home' | 'login' | 'logout' | 'marketingDashboard' | 'marketingCalendar' | 'marketingActivities' | 'marketingBarcodes' | 'marketingCreate' | 'marketingSave' | 'marketingPdf' | 'forgotPassword' | 'sendResetLink' | 'resetPassword' | 'dashboard' | 'dashboardRecords' | 'dashboardActivity' | 'inbox' | 'pos' | 'posRecords' | 'internetSoa' | 'internetSoaRecords' | 'electricity' | 'electricityRecords' | 'rental' | 'rentalRecords' | 'water' | 'waterRecords' | 'settings' | 'notificationSettings' | 'users' | 'userRecords' | 'directory' | 'directoryRecords' | 'automationHealth' | 'automationHealthRecords' | 'securityAudit' | 'securityAuditRecords', string>;
+  urls: Record<'home' | 'login' | 'logout' | 'marketingDashboard' | 'marketingCalendar' | 'marketingActivities' | 'marketingCreate' | 'marketingSave' | 'marketingPdf' | 'forgotPassword' | 'sendResetLink' | 'resetPassword' | 'dashboard' | 'dashboardRecords' | 'dashboardActivity' | 'inbox' | 'pos' | 'posRecords' | 'internetSoa' | 'internetSoaRecords' | 'electricity' | 'electricityRecords' | 'rental' | 'rentalRecords' | 'water' | 'waterRecords' | 'settings' | 'notificationSettings' | 'users' | 'userRecords' | 'directory' | 'directoryRecords' | 'automationHealth' | 'automationHealthRecords' | 'securityAudit' | 'securityAuditRecords', string>;
 };
 
 export type DuplicateBill = { id: number; store_name: string; provider: string | null; billing_period: string; amount: string; status: string; detail_url: string };

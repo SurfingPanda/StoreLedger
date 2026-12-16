@@ -53,7 +53,6 @@ class AuthController extends Controller
                 'marketingDashboard' => route('marketing.workspace'),
                 'marketingCalendar' => route('marketing.calendar'),
                 'marketingActivities' => route('marketing.activities.store'),
-                'marketingBarcodes' => route('marketing.barcodes'),
                 'marketingCreate' => route('marketing.memo.create', ['fresh' => 1]),
                 'marketingSave' => route('marketing.documents.store'),
                 'marketingPdf' => route('marketing.documents.pdf'),

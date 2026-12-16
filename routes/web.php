@@ -7,7 +7,6 @@ use App\Http\Controllers\InternetSoaController;
 use App\Http\Controllers\BillingSoaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserManagementController;
-use App\Http\Controllers\MarketingBarcodeController;
 use App\Http\Controllers\MarketingActivityController;
 use App\Http\Controllers\MarketingDocumentController;
 use App\Http\Controllers\MarketingMemoController;
@@ -52,11 +51,6 @@ Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () 
     Route::post('/marketing/documents/{document}/details', [MarketingDocumentController::class, 'updateDetails'])->whereNumber('document')->name('marketing.documents.details');
     Route::post('/marketing/documents/pdf', [MarketingDocumentController::class, 'pdf'])->name('marketing.documents.pdf');
 
-    Route::get('/marketing/barcodes', [MarketingBarcodeController::class, 'index'])->name('marketing.barcodes');
-    Route::get('/marketing/barcodes/records', [MarketingBarcodeController::class, 'records'])->name('marketing.barcodes.records');
-    Route::post('/marketing/barcodes/products', [MarketingBarcodeController::class, 'storeProducts'])->name('marketing.barcodes.products');
-    Route::get('/marketing/barcodes/print', [MarketingBarcodeController::class, 'print'])->name('marketing.barcodes.print');
-    Route::get('/marketing/barcodes/download', [MarketingBarcodeController::class, 'download'])->name('marketing.barcodes.download');
     Route::get('/marketing/memos', [MarketingMemoController::class, 'index'])->name('marketing.memos');
     Route::get('/marketing/memos/new', [MarketingMemoController::class, 'create'])->name('marketing.memos.create');
     Route::post('/marketing/memos', [MarketingMemoController::class, 'store'])->name('marketing.memos.store');
