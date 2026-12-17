@@ -19,7 +19,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        foreach ([\App\Models\MarketingActivity::class, \App\Models\MarketingBarcode::class,
+        foreach ([\App\Models\MarketingActivity::class,
             \App\Models\MarketingMemo::class, \App\Models\MarketingDocument::class] as $model) {
             $model::observe(\App\Observers\MarketingAuditObserver::class);
         }

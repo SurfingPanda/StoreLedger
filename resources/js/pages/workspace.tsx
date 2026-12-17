@@ -10,7 +10,6 @@ import PosVoucher from '@/pages/pos-voucher';
 import Dashboard from '@/pages/dashboard';
 import WorkspaceMenus from '@/components/workspace-menus';
 import MarketingMemoContent from '@/components/marketing-memo-content';
-import MarketingBarcodes from '@/pages/marketing-barcodes';
 import MarketingCalendar from '@/pages/marketing-calendar';
 import MarketingDashboard from '@/pages/marketing-dashboard';
 import MarketingMemoEditor from '@/pages/marketing-memo-editor';
@@ -65,7 +64,6 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
     'marketing-document-create': 'Create memo',
     'marketing-calendar': 'Activity Calendar',
     'marketing-memos': 'Memos',
-    'marketing-barcodes': 'Barcode Generator',
     settings: 'My account',
   } as Record<string, string>)[data.page] ?? 'Dashboard';
   const roleLabel = ({ admin: 'Admin', accounting: 'Accounting', finance: 'Finance', it: 'IT', rso: 'RSO', marketing: 'Marketing' } as Record<string, string>)[data.user?.role ?? ''] ?? 'Team';
@@ -121,8 +119,6 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
         {data.page === 'settings' ? <SettingsPage data={data} onProfileChange={setCurrentUser} />
           : marketing ? (data.page === 'marketing-workspace' ? <MarketingDashboard data={data} /> : data.page === 'marketing-calendar' ? <MarketingCalendar data={data} search={calendarSearch} /> : data.page === 'marketing-document-create' ? <MarketingMemoEditor data={data} />
           : data.page === 'marketing-memos' ? <MarketingMemoContent />
-          : data.page === 'marketing-barcodes' && data.barcodePrefixes && data.barcodeCategories
-            ? <MarketingBarcodes data={{ urls: data.urls, barcodePrefixes: data.barcodePrefixes, barcodeCategories: data.barcodeCategories }} />
             : null) : (data.page === 'security-audit' ? <SecurityAudit data={data} /> : data.page === 'automation-health' ? <AutomationHealth data={data} /> : data.page === 'directory' ? <Directory data={data} /> : data.page === 'users' ? <Users data={data} /> : ['pos-voucher', 'internet-voucher', 'water-voucher', 'electricity-voucher', 'rental-voucher'].includes(data.page) ? <PosVoucher key={data.page} data={data} /> : ['utak-pos', 'internet-soa', 'water', 'electricity', 'rental'].includes(data.page) ? <PosRenewals key={data.page} data={data} /> : <Dashboard data={data} />)}
         {error && <div className="form-alert" role="alert">{error}</div>}
         {!marketing && <footer className="dashboard-footer"><span>BW Superbakeshop · Rental & renewal management</span><span>One workspace. Every detail accounted for.</span></footer>}

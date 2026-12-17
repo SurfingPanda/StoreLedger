@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\MarketingBarcode;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -87,21 +86,11 @@ class MarketingBarcodesTest extends TestCase
     public function test_legacy_barcodes_can_share_a_product_and_keep_their_print_and_csv_values(): void
     {
         $this->actingAs(User::factory()->create(['role' => User::MARKETING_ROLE]));
-        $product = ['product_id' => 'PROMO-7', 'label' => '=2+2', 'category' => 'other'];
-        $barcode = MarketingBarcode::create($product + ['barcode_value' => 'PROMO-2026-0007', 'registered_product_id' => 'PROMO-7']);
-        MarketingBarcode::create($product + ['barcode_value' => 'PROMO-2026-0008']);
 
-        $this->getJson('/marketing/barcodes/records')->assertOk()
-            ->assertJsonPath('summary.barcodes', 2)->assertJsonPath('summary.categories', 1)->assertJsonPath('summary.products', 1);
-        $this->postJson('/marketing/barcodes/products', ['rows' => [array_replace($product, [
-            'category' => 'bw', 'barcode_value' => '4809011200124',
-        ])]])->assertUnprocessable()->assertJsonValidationErrors('rows.0.barcode_value');
-
-        $this->get('/marketing/barcodes/print?ids='.$barcode->id)->assertOk()->assertSee('<svg', false)
-            ->assertSee('PROMO-2026-0007')->assertDontSee('PROMO-2026-0008');
-        $response = $this->get('/marketing/barcodes/download?ids='.$barcode->id);
-        $response->assertOk()->assertDownload('barcodes.csv');
-        $this->assertStringContainsString("PROMO-2026-0007,PROMO-7,'=2+2", $response->streamedContent());
-        $this->assertStringNotContainsString('PROMO-2026-0008', $response->streamedContent());
+        $this->get('/marketing/barcodes')->assertNotFound();
+        $this->getJson('/marketing/barcodes/records')->assertNotFound();
+        $this->postJson('/marketing/barcodes/products')->assertNotFound();
+        $this->get('/marketing/barcodes/print?ids=1')->assertNotFound();
+        $this->get('/marketing/barcodes/download?ids=1')->assertNotFound();
     }
 }

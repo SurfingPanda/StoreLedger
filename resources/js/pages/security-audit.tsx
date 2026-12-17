@@ -9,7 +9,7 @@ type Results = {
   records: { data: Entry[]; current_page: number; last_page: number; total: number; from: number | null; to: number | null };
   summary: { total: number };
 };
-const pageSize = 10;
+const pageSizes = [5, 10, 25, 50];
 const categories: Record<string, string> = { authentication: 'Password resets', accounts: 'User accounts', notifications: 'Notification recipients', billing: 'Bills & payments', directory: 'Stores & suppliers', marketing: 'Marketing', automation: 'Automation' };
 const actions: Record<string, [string, string]> = {
   'memo.created': ['created', 'Memo'], 'memo.updated': ['edited', 'Memo'],
@@ -112,6 +112,7 @@ export default function SecurityAudit({ data }: { data: AppData }) {
   const [search, setSearch] = useState('');
   const [section, setSection] = useState('all');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
@@ -141,9 +142,10 @@ export default function SecurityAudit({ data }: { data: AppData }) {
       }
     }, search.trim() ? 220 : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [data.urls.securityAuditRecords, search, section, page, retry]);
+  }, [data.urls.securityAuditRecords, search, section, page, pageSize, retry]);
 
   const records = result?.records;
+  const current = records?.current_page ?? 1;
   const last = records?.last_page ?? 1;
   return <div className="audit-log">
     <header>
@@ -171,15 +173,23 @@ export default function SecurityAudit({ data }: { data: AppData }) {
           records?.data.length ? <ul>{records.data.map(row => <LogItem row={row} key={row.id}/>)}</ul> :
           <div className="audit-state"><Inbox size={32}/><strong>No logs found</strong>Try adjusting the search or filter.</div>}
       </div>
-      {records && !error && last > 1 && <footer>
-        <span>Showing {records.from}&ndash;{records.to} of {records.total}</span>
-        <nav aria-label="Audit log pages">
-          <button aria-label="Previous page" disabled={loading || page === 1} onClick={() => setPage(page - 1)}><ChevronLeft size={15}/></button>
-          {pageNumbers(page, last).map((n, i) => n === null ? <span key={'gap' + i}>&hellip;</span> :
-            <button key={n} disabled={loading} aria-current={page === n ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}
-          <button aria-label="Next page" disabled={loading || page >= last} onClick={() => setPage(page + 1)}><ChevronRight size={15}/></button>
-        </nav>
-      </footer>}
+      <footer>
+        <span aria-live="polite">{loading ? 'Loading entries…' : error ? 'Entries unavailable' : records?.total
+          ? `Showing ${records.from}–${records.to} of ${records.total}` : 'Showing 0 entries'}</span>
+        <div className="audit-pagination-controls">
+          <label>Entries per page
+            <select value={pageSize} onChange={event => { setPageSize(Number(event.target.value)); setPage(1); }}>
+              {pageSizes.map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          <nav aria-label="Audit log pages">
+            <button type="button" aria-label="Previous page" disabled={loading || !!error || page <= 1} onClick={() => setPage(page - 1)}><ChevronLeft size={15} aria-hidden="true"/></button>
+            {pageNumbers(current, last).map((n, i) => n === null ? <span key={'gap' + i} aria-hidden="true">&hellip;</span> :
+              <button type="button" key={n} disabled={loading || !!error} aria-label={`Page ${n}`} aria-current={current === n ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>)}
+            <button type="button" aria-label="Next page" disabled={loading || !!error || page >= last} onClick={() => setPage(page + 1)}><ChevronRight size={15} aria-hidden="true"/></button>
+          </nav>
+        </div>
+      </footer>
     </section>
   </div>;
 }

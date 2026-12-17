@@ -7,7 +7,6 @@ use App\Http\Controllers\InternetSoaController;
 use App\Http\Controllers\BillingSoaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\UserManagementController;
-use App\Http\Controllers\MarketingBarcodeController;
 use App\Http\Controllers\MarketingActivityController;
 use App\Http\Controllers\MarketingDocumentController;
 use App\Http\Controllers\MarketingMemoController;
