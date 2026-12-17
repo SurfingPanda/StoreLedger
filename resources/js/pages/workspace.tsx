@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Activity, ArrowRight, Building2, CalendarDays, ChevronRight, Droplets, FilePlus2, FolderOpen, LayoutDashboard, Menu, Monitor, PanelLeftClose, PanelLeftOpen, Search, Settings, UsersRound, Wifi, ShieldCheck, X, Zap } from 'lucide-react';
+import { Activity, ArrowRight, Barcode, Building2, CalendarDays, ChevronRight, Droplets, FilePlus2, FolderOpen, LayoutDashboard, Menu, Monitor, PanelLeftClose, PanelLeftOpen, Search, Settings, UsersRound, Wifi, ShieldCheck, X, Zap } from 'lucide-react';
 import SettingsPage from '@/pages/settings';
 import SecurityAudit from '@/pages/security-audit';
 import AutomationHealth from '@/pages/automation-health';
@@ -15,7 +15,7 @@ import MarketingCalendar from '@/pages/marketing-calendar';
 import MarketingDashboard from '@/pages/marketing-dashboard';
 import MarketingMemoEditor from '@/pages/marketing-memo-editor';
 import { memoUrl } from '@/pages/marketing-memo-registry';
-import { confirmAction, showError } from '@/lib/alerts';
+import { confirmAction, showError, showSuccess } from '@/lib/alerts';
 import { Brand } from '@/components/brand';
 import { post, type AppData } from '@/lib/auth';
 
@@ -30,6 +30,12 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
     ? new URLSearchParams(window.location.search).get('q')?.slice(0, 120) ?? '' : '');
   const data = { ...initialData, user: currentUser };
   const sidebarElement = useRef<HTMLElement>(null);
+  const loginNoticeShown = useRef(false);
+  useEffect(() => {
+    if (!data.loggedIn || loginNoticeShown.current) return;
+    loginNoticeShown.current = true;
+    void showSuccess('Signed in successfully', 'Welcome back to your workspace.');
+  }, [data.loggedIn]);
   useEffect(() => {
     const root = document.documentElement;
     const body = document.body;
@@ -87,7 +93,8 @@ export default function Workspace({ data: initialData }: { data: AppData }) {
         <a href={data.urls.marketingDashboard} title="Dashboard" aria-label="Dashboard" className={`nav-item ${data.page === 'marketing-workspace' ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-workspace' ? 'page' : undefined}><LayoutDashboard size={18} /><span className="nav-label">Dashboard</span></a>
         <a href={data.urls.marketingCalendar} title="Activity Calendar" aria-label="Activity Calendar" className={`nav-item ${data.page === 'marketing-calendar' ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-calendar' ? 'page' : undefined}><CalendarDays size={18} /><span className="nav-label">Activity Calendar</span></a>
         <a href={data.urls.marketingCreate} title="Create Memo" aria-label="Create Memo" className={`nav-item ${(data.page === 'marketing-document-create' && !data.memoRegistry) ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-document-create' && !data.memoRegistry ? 'page' : undefined}><FilePlus2 size={18} aria-hidden="true" /><span className="nav-label">Create Memo</span></a>
-        <a href={memoUrl(data, { registry: '1' })} title="Memos" aria-label="Memos" className={`nav-item ${data.memoRegistry ? 'nav-active' : ''}`} aria-current={data.memoRegistry ? 'page' : undefined}><FolderOpen size={18} aria-hidden="true" /><span className="nav-label">Memos</span></a></> : <>
+        <a href={memoUrl(data, { registry: '1' })} title="Memos" aria-label="Memos" className={`nav-item ${data.memoRegistry ? 'nav-active' : ''}`} aria-current={data.memoRegistry ? 'page' : undefined}><FolderOpen size={18} aria-hidden="true" /><span className="nav-label">Memos</span></a>
+        <a href={data.urls.marketingBarcodes} title="Barcode Generator" aria-label="Barcode Generator" className={`nav-item ${data.page === 'marketing-barcodes' ? 'nav-active' : ''}`} aria-current={data.page === 'marketing-barcodes' ? 'page' : undefined}><Barcode size={18} aria-hidden="true" /><span className="nav-label">Barcode Generator</span></a></> : <>
         <p className="nav-caption">WORKSPACE</p>
         <button className={`nav-item ${active === 'All modules' && data.page === 'dashboard' ? 'nav-active' : ''}`} aria-current={active === 'All modules' && data.page === 'dashboard' ? 'page' : undefined} title="Dashboard" aria-label="Dashboard" onClick={() => navigate('All modules')}><LayoutDashboard size={18} /><span className="nav-label">Dashboard</span></button>
         <a href={data.urls.directory} title="Stores & suppliers" aria-label="Stores & suppliers" className={`nav-item ${data.page === 'directory' ? 'nav-active' : ''}`} aria-current={data.page === 'directory' ? 'page' : undefined}><Building2 size={18} /><span className="nav-label">Stores & suppliers</span></a>

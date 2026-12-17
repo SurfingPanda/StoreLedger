@@ -4,7 +4,7 @@
 
 .barcode-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -23,8 +23,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   align-items: start;
-  gap: 20px;
-  margin-bottom: 24px;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .barcode-card {
@@ -62,7 +63,7 @@
 .barcode-code-input input[readonly] { background: #f2f5fa; color: #415475; }
 .barcode-code-input button { flex-shrink: 0; }
 
-.barcode-workspace select {
+.barcode-workspace select, .barcode-modal select {
   min-height: 36px;
   border: 1px solid #d4dff1;
   border-radius: 6px;
@@ -84,7 +85,10 @@
 .barcode-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 20px 16px; }
 .barcode-filters input { flex: 1 1 180px; min-width: 0; }
 .barcode-table-scroll { overflow-x: auto; }
-.barcode-registry table { width: 100%; min-width: 560px; font-size: 13px; }
+.barcode-registry table { width: 100%; min-width: 940px; font-size: 13px; }
+.barcode-registry th button, .barcode-registry time { white-space: nowrap; }
+.barcode-registry th button span { color: #506caa; margin-left: 3px; }
+.barcode-registry th button:hover { color: #2455d2; }
 .barcode-registry th { background: #f3f6fc; text-align: left; font-size: 12px; }
 .barcode-registry th, .barcode-registry td { padding: 10px 14px; border-top: 1px solid #e0e7f5; overflow-wrap: anywhere; }
 .barcode-registry-message { padding: 14px 20px; }
@@ -96,7 +100,32 @@
 
 @media (max-width: 540px) {
   .barcode-fields { grid-template-columns: minmax(0, 1fr); }
-  .barcode-summary { gap: 6px; }
+  .barcode-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .barcode-summary > div { padding: 9px; }
   .barcode-registry > .section-heading { flex-wrap: wrap; gap: 10px; }
+}
+
+.barcode-workspace .dashboard-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:20px }
+.barcode-summary dt { display:flex; align-items:center; gap:7px; font-weight:600 }
+.barcode-summary svg { width:18px; height:18px; color:#2455d2 }
+.barcode-summary div:nth-child(2) svg { color:#15803d }
+.barcode-summary div:nth-child(3) svg { color:#7e22ce }
+.barcode-summary div:nth-child(4) svg { color:#ea580c }
+.barcode-modal { max-width:1000px; max-height:90dvh; grid-template-rows:auto minmax(0,1fr); padding:0; gap:0; background:white; color:#203861 }
+.barcode-modal .barcode-editor-heading { padding-right:48px }
+.barcode-editor-heading p { font-size:13px; margin-top:4px; color:#596d91 }
+.barcode-modal .barcode-preview { position:sticky; top:0; min-width:0 }
+.barcode-modal .barcode-preview-image svg { max-width:100%; height:auto }
+.barcode-modal .barcode-preview-sheet { font-size:13px }
+.barcode-modal .barcode-form { min-width:0 }
+.barcode-modal .barcode-actions { position:sticky; bottom:0; background:white; padding-block:12px; border-top:1px solid #dce4f3 }
+.barcode-issue, .barcode-available { margin-top:8px; font-size:12px; color:#b42318 }
+.barcode-available { color:#13754b }
+.barcode-copy { color:#506caa; vertical-align:middle; padding:6px; margin-left:4px; border-radius:5px }
+.barcode-copy:hover { background:#eff4ff }
+@media (max-width:1050px) {
+  .barcode-modal .barcode-preview { position:static; grid-row:1; padding-bottom:0 }
+  .barcode-modal .barcode-preview h2 { display:none }
+  .barcode-modal .barcode-form { padding:12px }
+  .barcode-modal .barcode-fields { align-items:start }
 }

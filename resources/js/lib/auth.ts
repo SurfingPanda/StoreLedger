@@ -42,6 +42,7 @@ export type AppData = {
   renewalId?: number;
   email: string;
   loggedOut?: boolean;
+  loggedIn?: boolean;
   token: string;
   user: { name: string; email: string; role: string } | null;
   canCreateDirectoryEntries: boolean;

@@ -36,7 +36,8 @@ class AuthenticationTest extends TestCase
             'email' => 'PERSON@example.com', 'password' => 'a-long-test-password', 'remember' => true,
         ])->assertOk()->assertJson(['redirect' => route('dashboard')])->assertCookie(auth()->guard()->getRecallerName());
         $this->assertAuthenticatedAs($user);
-        $this->get('/dashboard')->assertOk()->assertSee($user->email);
+        $this->get('/dashboard')->assertOk()->assertSee($user->email)->assertViewHas('appData.loggedIn', true);
+        $this->get('/dashboard')->assertOk()->assertViewHas('appData.loggedIn', false);
         $this->get('/login')->assertRedirect('/dashboard');
         $this->get('/')->assertOk()->assertViewHas('appData', fn ($data) => $data['page'] === 'landing');
     }
@@ -45,7 +46,7 @@ class AuthenticationTest extends TestCase
     {
         User::factory()->create(['email' => 'person@example.com']);
         $this->postJson('/login', ['email' => 'person@example.com', 'password' => 'incorrect'])
-            ->assertUnprocessable()->assertJsonValidationErrors('email');
+            ->assertUnprocessable()->assertJsonValidationErrors('email')->assertSessionMissing('logged_in');
         $this->assertGuest();
         $this->postJson('/login', [])->assertUnprocessable()->assertJsonValidationErrors(['email', 'password']);
     }

@@ -19,6 +19,7 @@ class MarketingBarcodesTest extends TestCase
         $this->get('/marketing/barcodes')->assertForbidden();
         $this->getJson('/marketing/barcodes/records')->assertForbidden();
         $this->postJson('/marketing/barcodes/products')->assertForbidden();
+        $this->postJson('/marketing/barcodes/availability')->assertForbidden();
         $this->get('/marketing/barcodes/download')->assertForbidden();
         $this->get('/marketing/barcodes/print?ids=1')->assertForbidden();
 
@@ -42,6 +43,12 @@ class MarketingBarcodesTest extends TestCase
             'barcode_value' => $product['barcode_value'], 'product_id' => 'BW-001', 'created_by' => $user->id,
         ]);
 
+        $this->postJson('/marketing/barcodes/availability', [
+            'codes' => [$product['barcode_value'], '4809011200999'], 'products' => ['bw-001', 'unused'],
+        ])->assertOk()->assertExactJson(['codes' => [$product['barcode_value']], 'products' => ['BW-001']]);
+        $this->getJson('/marketing/barcodes/records?sort=product-asc')->assertOk()->assertJsonPath('data.0.label', 'Display case');
+        $this->getJson('/marketing/barcodes/records?sort=barcode-asc')->assertOk()->assertJsonPath('data.0.label', 'Ube cake');
+        $this->getJson('/marketing/barcodes/records?sort=unknown')->assertUnprocessable();
         $newCode = array_replace($product, ['barcode_value' => '4809011200999', 'product_id' => 'bw-002']);
         $duplicate = array_replace($product, ['barcode_value' => '4809011200124']);
         $this->postJson('/marketing/barcodes/products', ['rows' => [$newCode, $duplicate]])
@@ -55,6 +62,26 @@ class MarketingBarcodesTest extends TestCase
             ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.barcode_value', $asset['barcode_value'])
             ->assertJsonPath('summary.barcodes', 2)->assertJsonPath('summary.categories', 2)->assertJsonPath('summary.products', 2)
             ->assertJsonMissingPath('data.0.created_by');
+    }
+
+    public function test_registry_sorts_by_creation_time_and_creator_and_keeps_unlinked_rows(): void
+    {
+        $author = User::factory()->create(['name' => 'Zoe', 'role' => User::MARKETING_ROLE]);
+        $viewer = User::factory()->create(['name' => 'Ana', 'role' => User::MARKETING_ROLE]);
+        $this->actingAs($viewer);
+        $this->travelTo('2026-12-16 17:00:00');
+        MarketingBarcode::create(['barcode_value' => '4809011200123', 'product_id' => 'BW-1', 'category' => 'bw', 'created_by' => $author->id]);
+        $this->travelBack();
+        $this->travelTo('2026-12-14 05:00:00');
+        MarketingBarcode::create(['barcode_value' => '4809011200124', 'product_id' => 'BW-2', 'category' => 'bw', 'created_by' => $viewer->id]);
+        $this->travelBack();
+        $this->getJson('/marketing/barcodes/records?sort=date-desc')->assertOk()
+            ->assertJsonPath('data.0.creator_name', 'Zoe')->assertJsonPath('data.0.created_at', '2026-12-16T17:00:00.000000Z')
+            ->assertJsonMissingPath('data.0.created_by');
+        $this->getJson('/marketing/barcodes/records?sort=creator-asc')->assertOk()->assertJsonPath('data.0.creator_name', 'Ana');
+        MarketingBarcode::create(['barcode_value' => 'OLD-1', 'product_id' => 'OLD', 'category' => 'other']);
+        $this->getJson('/marketing/barcodes/records?category=other')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonStructure(['data' => [['creator_name']]])->assertJsonPath('data.0.creator_name', null);
     }
 
     public function test_legacy_barcodes_can_share_a_product_and_keep_their_print_and_csv_values(): void

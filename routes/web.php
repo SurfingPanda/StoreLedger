@@ -54,6 +54,7 @@ Route::middleware(['auth', 'active', 'workspace:marketing'])->group(function () 
 
     Route::get('/marketing/barcodes', [MarketingBarcodeController::class, 'index'])->name('marketing.barcodes');
     Route::get('/marketing/barcodes/records', [MarketingBarcodeController::class, 'records'])->name('marketing.barcodes.records');
+    Route::post('/marketing/barcodes/availability', [MarketingBarcodeController::class, 'availability'])->name('marketing.barcodes.availability');
     Route::post('/marketing/barcodes/products', [MarketingBarcodeController::class, 'storeProducts'])->name('marketing.barcodes.products');
     Route::get('/marketing/barcodes/print', [MarketingBarcodeController::class, 'print'])->name('marketing.barcodes.print');
     Route::get('/marketing/barcodes/download', [MarketingBarcodeController::class, 'download'])->name('marketing.barcodes.download');

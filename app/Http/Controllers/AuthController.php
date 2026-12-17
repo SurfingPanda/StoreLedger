@@ -26,6 +26,7 @@ class AuthController extends Controller
     {
         return [
             'page' => $page,
+            'loggedIn' => $request->user() && $request->session()->pull('logged_in', false),
             'loggedOut' => $page === 'login' && $request->session()->pull('logged_out', false),
             'renewalId' => $request->route('posRenewal')?->id ?? $request->route('internetSoa')?->id ?? $request->route('billingSoa')?->id,
             'assets' => [
@@ -125,6 +126,7 @@ class AuthController extends Controller
             default => $intended ?? route('dashboard'),
         };
 
+        $request->session()->flash('logged_in', true);
         return response()->json(['redirect' => $redirect]);
     }
 

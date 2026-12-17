@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MarketingBarcode;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -24,15 +25,40 @@ class MarketingBarcodeController extends Controller
 
     public function records(Request $request): JsonResponse
     {
-        $records = $this->filtered($request)->orderByDesc('id')->paginate(15, [
-            'id', 'barcode_value', 'product_id', 'label', 'category', 'created_at',
-        ]);
+        $orders = [
+            'date-desc' => ['created_at', 'desc'], 'date-asc' => ['created_at', 'asc'],
+            'creator-asc' => ['creator_name', 'asc'], 'creator-desc' => ['creator_name', 'desc'],
+            'barcode-asc' => ['barcode_value', 'asc'], 'barcode-desc' => ['barcode_value', 'desc'],
+            'product-asc' => ['label', 'asc'], 'product-desc' => ['label', 'desc'],
+        ];
+        $data = $request->validate(['sort' => ['sometimes', Rule::in(array_keys($orders))]]);
+        [$column, $direction] = $orders[$data['sort'] ?? 'date-desc'];
+        $records = $this->filtered($request)
+            ->select(['id', 'barcode_value', 'product_id', 'label', 'category', 'created_at'])
+            ->addSelect(['creator_name' => User::select('name')->whereColumn('users.id', 'marketing_barcodes.created_by')])
+            ->orderBy($column, $direction)->orderBy('id', $direction)->paginate(15);
         $summary = MarketingBarcode::query()->selectRaw(
             'COUNT(*) AS barcodes, COUNT(DISTINCT category) AS categories, COUNT(DISTINCT product_id) AS products'
         )->first();
 
         return response()->json($records->toArray() + ['summary' => $summary->only('barcodes', 'categories', 'products')])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function availability(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'codes' => ['required', 'array', 'list', 'max:50'],
+            'codes.*' => ['required', 'string', 'digits:13'],
+            'products' => ['present', 'array', 'list', 'max:50'],
+            'products.*' => ['required', 'string', 'max:100'],
+        ]);
+
+        return response()->json([
+            'codes' => MarketingBarcode::whereIn('barcode_value', $data['codes'])->pluck('barcode_value'),
+            'products' => MarketingBarcode::whereIn('registered_product_id', array_map('strtoupper', $data['products']))
+                ->pluck('registered_product_id'),
+        ])->header('Cache-Control', 'private, no-store');
     }
 
     public function storeProducts(Request $request): JsonResponse
