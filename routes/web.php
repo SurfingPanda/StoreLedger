@@ -131,6 +131,7 @@ Route::middleware(['auth', 'active', 'workspace:operations'])->group(function ()
     Route::post('/internet-soa/records/batch', [InternetSoaController::class, 'storeBatch']);
     Route::get('/internet-soa/records/{internetSoa}', fn (Request $request, AuthController $auth, \App\Models\InternetSoa $internetSoa) => $auth->page($request, 'internet-voucher'))->name('internet-soa.detail');
     Route::get('/internet-soa/records/{internetSoa}/details', [InternetSoaController::class, 'details'])->name('internet-soa.details');
+    Route::post('/internet-soa/records/{internetSoa}/edit', [InternetSoaController::class, 'update']);
     Route::post('/internet-soa/records/{internetSoa}/delete', [InternetSoaController::class, 'destroy'])->middleware('throttle:5,1,internet-soa-delete');
     Route::post('/internet-soa/records/{internetSoa}/comments', [InternetSoaController::class, 'comment'])->name('internet-soa.comments');
     Route::get('/internet-soa/records/{internetSoa}/comments/{commentId}/attachment', [InternetSoaController::class, 'commentAttachment'])->whereNumber('commentId')->name('internet-soa.comment-attachment');
@@ -141,6 +142,8 @@ Route::middleware(['auth', 'active', 'workspace:operations'])->group(function ()
     Route::post('/internet-soa/records/{internetSoa}/billing-metadata', [InternetSoaController::class, 'billingMetadata']);
     Route::post('/internet-soa/records/{internetSoa}/recurrence', [InternetSoaController::class, 'recurrence'])->name('internet-soa.recurrence');
     Route::post('/internet-soa/records/{internetSoa}/statement', [InternetSoaController::class, 'statement'])->name('internet-soa.statement');
+    Route::get('/internet-soa/records/{internetSoa}/statement-batch', [InternetSoaController::class, 'statementCandidates']);
+    Route::post('/internet-soa/records/{internetSoa}/statement-batch', [InternetSoaController::class, 'attachStatements']);
     Route::post('/internet-soa/records/{internetSoa}/voucher', [InternetSoaController::class, 'voucherAction'])->name('internet-soa.voucher');
     Route::post('/internet-soa/records/{internetSoa}/payment', [InternetSoaController::class, 'payment'])->name('internet-soa.payment');
     Route::get('/internet-soa/records/{internetSoa}/payment-proof', [InternetSoaController::class, 'paymentProof'])->name('internet-soa.payment-proof');

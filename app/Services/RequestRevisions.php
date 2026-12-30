@@ -16,6 +16,10 @@ class RequestRevisions
             'billing_period', 'amount', 'status', 'voucher_reference', 'voucher_action_by', 'voucher_action_at',
             'revision_reason', 'returned_by', 'returned_at', 'duplicate_cancelled_at', 'cancellation_reason', 'attachment_name', 'attachment_path', 'workflow_version', 'review_cycle', 'revision_target'];
         $fields[] = RequestModule::dateField(RequestModule::key($record));
+        if ($record instanceof \App\Models\InternetSoa) {
+            $fields[] = 'purchase_request_number';
+            $fields[] = 'purchase_request_name';
+        }
         return $record->only($fields);
     }
 

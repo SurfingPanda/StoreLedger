@@ -86,6 +86,114 @@ class InternetSoaController extends Controller
         return response()->json(CurrentStatement::upload($request, $internetSoa));
     }
 
+    public function statementCandidates(Request $request, InternetSoa $internetSoa): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        abort_unless($internetSoa->status === 'awaiting_soa', 409, 'This request is no longer awaiting a statement.');
+        $period = DuplicateBills::period($internetSoa);
+
+        return response()->json([
+            'period' => $period,
+            'max_uploads' => max(1, (int) ini_get('max_file_uploads')),
+            'records' => DuplicateBills::activeForPeriod('internet-soa', $period)
+                ->where('status', 'awaiting_soa')
+                ->orderBy('store_name')->orderBy('id')
+                ->get(['id', 'store_name', 'provider', 'amount', 'workflow_version']),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function attachStatements(Request $request, InternetSoa $internetSoa): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $rules = CurrentStatement::rules();
+        $entries = $request->validate([
+            'entries' => ['required', 'array', 'list', 'max:'.max(1, (int) ini_get('max_file_uploads'))],
+            'entries.*' => ['required', 'array:id,workflow_version,amount,soa'],
+            'entries.*.id' => ['required', 'integer', 'distinct', 'min:1'],
+            'entries.*.workflow_version' => ['required', 'integer', 'min:1'],
+            'entries.*.amount' => $rules['amount'],
+            'entries.*.soa' => $rules['soa'],
+        ], ['entries.*.soa.required' => 'Select a statement for every store. If a file did not upload, try a smaller batch.'])['entries'];
+        $ids = array_map('intval', array_column($entries, 'id'));
+        abort_unless(in_array($internetSoa->id, $ids, true), 422, 'Include the original request in the batch.');
+
+        $paths = [];
+        try {
+            foreach ($entries as $index => $entry) {
+                $file = $this->storeStatement($entry['soa'], $paths, "entries.$index.soa");
+                $entries[$index]['path'] = $file['attachment_path'];
+            }
+            DB::transaction(function () use ($request, $internetSoa, $ids, $entries) {
+                DuplicateBills::lock();
+                $records = InternetSoa::whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                abort_unless($records->count() === count($ids), 409, 'A selected request is no longer available. Reopen Attach SOA to refresh the list.');
+                $period = DuplicateBills::period($records[$internetSoa->id]);
+                foreach ($entries as $entry) {
+                    $record = $records[$entry['id']];
+                    abort_unless($record->workflow_version === (int) $entry['workflow_version']
+                        && DuplicateBills::period($record) === $period, 409, 'A selected request changed. Reopen Attach SOA to refresh the list.');
+                    CurrentStatement::attach($request, $record, $entry['amount'], $entry['path'], $entry['soa']);
+                }
+            });
+        } catch (Throwable $error) {
+            Storage::disk('local')->delete($paths);
+            throw $error;
+        }
+
+        $count = count($entries);
+        return response()->json(['message' => $count === 1
+            ? 'SOA attached and sent to Accounting.'
+            : "$count SOAs attached and sent to Accounting."]);
+    }
+
+    public function update(Request $request, InternetSoa $internetSoa): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+        $entryRules = self::entryRules();
+        $data = $request->validate([
+            'workflow_version' => ['required', 'integer', 'min:1'],
+            'due_date' => $entryRules['due_date'],
+            'amount' => CurrentStatement::rules()['amount'],
+            'purchase_request_number' => ['nullable', 'string', 'digits_between:1,8'],
+            'soa' => ['required_if:has_soa,1', ...$entryRules['soa']],
+            'purchase_request' => ['required_if:has_purchase_request,1', ...$entryRules['purchase_request']],
+        ]);
+
+        $paths = [];
+        try {
+            $statement = isset($data['soa']) ? $this->storeStatement($data['soa'], $paths, 'soa') : [];
+            $purchaseRequest = isset($data['purchase_request']) ? $this->storePurchaseRequest($data['purchase_request'], $paths, 'purchase_request') : [];
+            DB::transaction(function () use ($request, $internetSoa, $data, $statement, $purchaseRequest) {
+                DuplicateBills::lock();
+                $record = InternetSoa::whereKey($internetSoa->id)->lockForUpdate()->firstOrFail();
+                RequestRevisions::checkVersion($request, $record);
+                abort_unless($record->canBeEdited(), 409, 'Only requests awaiting a statement or voucher can be edited here.');
+                $before = RequestRevisions::snapshot($record);
+                $record->fill(collect($data)->only(['due_date', 'amount'])->all());
+                if (array_key_exists('purchase_request_number', $data)) {
+                    $record->purchase_request_number = $data['purchase_request_number'] === null
+                        ? null : str_pad($data['purchase_request_number'], 8, '0', STR_PAD_LEFT);
+                }
+                $record->forceFill($statement + $purchaseRequest);
+                if ($statement) {
+                    $record->status = 'awaiting_voucher';
+                }
+                if (!$record->isDirty()) {
+                    return;
+                }
+                DuplicateBills::assertClear($record);
+                $record->workflow_version++;
+                $record->save();
+                RequestRevisions::event($record, $request, 'internet_soa_updated', 'Pending Internet SOA updated by admin.', $before);
+            });
+        } catch (Throwable $error) {
+            Storage::disk('local')->delete($paths);
+            throw $error;
+        }
+
+        return response()->json(['message' => 'Internet SOA updated.']);
+    }
+
     public function payment(Request $request, InternetSoa $internetSoa): JsonResponse
     {
         abort_unless($request->user()->role === 'finance', 403);
@@ -254,6 +362,7 @@ class InternetSoaController extends Controller
             'duplicate_count' => count(DuplicateBills::matches($record)),
             'detail_url' => route('internet-soa.detail', $record),
             'attachment_url' => route('internet-soa.attachment', $record),
+            'can_edit' => $admin && $record->canBeEdited(),
             'can_delete' => $admin && $record->canBeDeleted(),
         ]));
         $totals = InternetSoa::selectRaw('status, COUNT(*) as total, SUM(amount) as amount')->groupBy('status')->get()->keyBy('status');
@@ -419,11 +528,7 @@ class InternetSoaController extends Controller
         $record->created_by = $userId;
 
         if ($file = $data['soa'] ?? null) {
-            $path = SafeUploads::store($file, 'internet-soas', $fieldPrefix.'soa');
-            abort_unless($path, 500, 'Could not save the SOA attachment. Please try again.');
-            $paths[] = $path;
-            $record->attachment_path = $path;
-            $record->attachment_name = mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255);
+            $record->forceFill($this->storeStatement($file, $paths, $fieldPrefix.'soa'));
         }
         if ($file = $data['purchase_request'] ?? null) {
             $record->forceFill($this->storePurchaseRequest($file, $paths, $fieldPrefix.'purchase_request'));
@@ -431,6 +536,18 @@ class InternetSoaController extends Controller
         $record->status = $record->attachment_path ? 'awaiting_voucher' : 'awaiting_soa';
 
         return $record;
+    }
+
+    private function storeStatement(UploadedFile $file, array &$paths, string $field): array
+    {
+        $path = SafeUploads::store($file, 'internet-soas', $field);
+        abort_unless($path, 500, 'Could not save the SOA attachment. Please try again.');
+        $paths[] = $path;
+
+        return [
+            'attachment_path' => $path,
+            'attachment_name' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255),
+        ];
     }
 
     private function storePurchaseRequest(UploadedFile $file, array &$paths, string $field): array

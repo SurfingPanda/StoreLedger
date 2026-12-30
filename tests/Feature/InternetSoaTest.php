@@ -239,6 +239,76 @@ class InternetSoaTest extends TestCase
         $this->assertDatabaseCount('internet_soas', 3);
     }
 
+    public function test_batch_attachment_updates_pending_requests_for_the_same_month_atomically(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin);
+        $payload = collect($this->payload())->except(['soa', 'purchase_request'])->all();
+        foreach (['Makati' => '2026-12', 'Pasig' => null, 'Cebu' => '2027-01'] as $store => $period) {
+            $this->postJson('/internet-soa/records', array_replace($payload, [
+                'store_name' => $store, 'billing_period' => $period,
+            ]))->assertCreated();
+        }
+        [$first, $second, $otherMonth] = InternetSoa::orderBy('id')->get();
+        $url = "/internet-soa/records/{$first->id}/statement-batch";
+        $this->getJson($url)->assertOk()->assertJsonPath('period', '2026-12')
+            ->assertJsonCount(2, 'records')->assertJsonPath('records.1.id', $second->id);
+        $entry = fn ($record, $version) => [
+            'id' => $record->id,
+            'workflow_version' => $version,
+            'amount' => '1700.00',
+            'soa' => UploadedFile::fake()->create("$record->store_name.pdf", 20, 'application/pdf'),
+        ];
+
+        $this->actingAs(User::factory()->create(['role' => 'accounting']))->getJson($url)->assertForbidden();
+        $this->postJson($url, ['entries' => [$entry($first, 1)]])->assertForbidden();
+        $this->actingAs($admin)->postJson($url, ['entries' => [$entry($first, 1), $entry($otherMonth, 1)]])->assertConflict();
+        $this->postJson($url, ['entries' => [$entry($first, 1), $entry($second, 2)]])->assertConflict();
+        $this->assertSame('awaiting_soa', $first->fresh()->status);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $this->postJson($url, ['entries' => [$entry($first, 1), $entry($second, 1)]])->assertOk();
+        foreach ([$first, $second] as $record) {
+            $updated = $record->fresh();
+            $this->assertSame('awaiting_voucher', $updated->status);
+            $this->assertSame('1700.00', $updated->amount);
+            $this->assertSame(2, $updated->workflow_version);
+            $this->get(route('internet-soa.attachment', $record))->assertDownload("$record->store_name.pdf");
+        }
+        $this->assertSame('awaiting_soa', $otherMonth->fresh()->status);
+        $this->getJson($url)->assertConflict();
+    }
+
+    public function test_admin_can_edit_pending_soa_details_and_replace_the_statement(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->postJson('/internet-soa/records', $this->payload())->assertCreated();
+        $record = InternetSoa::firstOrFail();
+        $url = "/internet-soa/records/{$record->id}/edit";
+        $payload = [
+            'workflow_version' => 1, 'due_date' => '2026-12-16', 'amount' => '1900.00',
+            'purchase_request_number' => '44',
+            'soa' => UploadedFile::fake()->create('replacement.pdf', 20, 'application/pdf'),
+        ];
+        $this->actingAs(User::factory()->create(['role' => 'accounting']))->postJson($url, $payload)->assertForbidden();
+        $this->actingAs($admin)->postJson($url, array_replace($payload, ['workflow_version' => 2]))->assertConflict();
+        $this->getJson('/internet-soa/records')->assertJsonPath('data.0.can_edit', true);
+        $this->postJson($url, $payload)->assertOk();
+
+        $updated = $record->fresh();
+        $this->assertSame(2, $updated->workflow_version);
+        $this->assertSame('00000044', $updated->purchase_request_number);
+        $this->assertSame('1900.00', $updated->amount);
+        $this->assertSame('2026-12-16', $updated->due_date->toDateString());
+        $this->assertSame($record->purchase_request_path, $updated->purchase_request_path);
+        Storage::disk('local')->assertExists($record->attachment_path);
+        $this->get(route('internet-soa.attachment', $record))->assertDownload('replacement.pdf');
+
+        $updated->forceFill(['status' => 'vouchered'])->save();
+        $this->postJson($url, array_replace($payload, ['workflow_version' => 2]))->assertConflict();
+        $this->getJson('/internet-soa/records')->assertJsonPath('data.0.can_edit', false);
+    }
+
     public function test_invalid_billing_details_and_attachments_are_rejected(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'admin']));

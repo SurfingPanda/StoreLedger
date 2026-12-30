@@ -46,7 +46,7 @@ class RequestTimeline
         foreach ($revisions as $revision) {
             $titles = ['returned' => 'Returned for revision', 'reopened' => 'Request reopened',
                 'resubmitted' => 'Corrections resubmitted', 'metadata_corrected' => 'Billing details corrected',
-                'statement_added' => 'SOA attached'];
+                'statement_added' => 'SOA attached', 'internet_soa_updated' => 'Internet SOA updated'];
             $changedFile = ($revision->before['attachment_path'] ?? null) !== ($revision->after['attachment_path'] ?? null);
             $add('revision-'.$revision->id, 'revision', $titles[$revision->action] ?? 'Request revised',
                 $revision->created_at, $revision->actor, $revision->reason,

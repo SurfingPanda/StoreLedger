@@ -30,6 +30,11 @@ class InternetSoa extends Model
         return in_array($this->status, ['awaiting_soa', 'awaiting_voucher', 'needs_revision', 'cancelled'], true);
     }
 
+    public function canBeEdited(): bool
+    {
+        return in_array($this->status, ['awaiting_soa', 'awaiting_voucher'], true);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by')->select(['id', 'name', 'role']);

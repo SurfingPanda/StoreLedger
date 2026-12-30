@@ -16,6 +16,7 @@ import RequestRevisionPanel, { RevisionHistoryPanel, type RevisionPermissions, t
 import { TablePagination } from '@/components/table-presentation';
 import { Button } from '@/components/ui/button';
 import RecurringBillingPanel, { CurrentSoaForm, type Recurrence } from '@/pages/recurring-billing';
+import InternetSoaEditor from '@/pages/internet-soa-editor';
 import PosPayment, { type Payment } from '@/pages/pos-payment';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -63,6 +64,7 @@ export default function PosVoucher({ data }: { data: AppData }) {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [action, setAction] = useState<'process' | 'cancel' | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setLoadError('');
@@ -111,7 +113,19 @@ export default function PosVoucher({ data }: { data: AppData }) {
     {record && !loadError && <nav className="request-section-nav" aria-label="Request sections">{(record.payment || (finance && record.status === 'vouchered')) && <a href="#payment-panel">{record.payment ? 'Payment details' : 'Payment form'}</a>}<a href="#renewal-details">{isSoa ? 'SOA details' : 'Renewal details'}</a><a href="#request-activity">Activity timeline</a><a href="#revision-history">Revision history</a><a href="#renewal-history">Store history</a></nav>}
     {loadError ? <div className="pos-load-error" role="alert"><p>{loadError}</p><Button variant="outline" onClick={() => setRevision(value => value + 1)}>Try again</Button></div> : !record || !details ? <div className="register-empty" role="status"><LoaderCircle className="animate-spin" /><p>Loading voucher details...</p></div> : <div className="voucher-detail-layout" aria-busy={loading}>
         <RequestRevisionPanel key={`revision-${record.workflow_version}`} record={record} permissions={details.revision_permissions} data={data} base={base} module={data.page === 'pos-voucher' ? 'utak-pos' : data.page === 'internet-voucher' ? 'internet-soa' : data.page.replace('-voucher', '')} isSoa={isSoa} disabled={busy || loading} onBusy={setBusy} onSaved={message => { setSuccess(message); setError(''); setRevision(value => value + 1); }} />
-        {record.status === 'awaiting_soa'  && <CurrentSoaForm module={submissionModule} amount={record.amount} base={base} canSubmit={canSubmitSoa} submitterLabel={rsoSubmission ? 'RSO or Admin' : 'Admin'} onSaved={message => { setSuccess(message); setRevision(value => value + 1); }} />}
+        {record.status === 'awaiting_soa' && (submissionModule === 'internet-soa' && canSubmitSoa ? (
+          <section id="current-statement-panel" className="register-panel current-statement-panel">
+            <div className="section-heading">
+              <div><h2>Current SOA required</h2><p>Attach the current statement and confirm the amount for Accounting.</p></div>
+              <Button onClick={() => setAttachOpen(true)}>Attach SOA</Button>
+            </div>
+            {attachOpen && <InternetSoaEditor mode="attach" record={record} recordsUrl={recordsUrl} onClose={() => setAttachOpen(false)} onSaved={message => {
+              setAttachOpen(false);
+              setSuccess(message);
+              setRevision(value => value + 1);
+            }} />}
+          </section>
+        ) : <CurrentSoaForm module={submissionModule} amount={record.amount} base={base} canSubmit={canSubmitSoa} submitterLabel={rsoSubmission ? 'RSO or Admin' : 'Admin'} onSaved={message => { setSuccess(message); setRevision(value => value + 1); }} />)}
     <PosPayment workflowVersion={record.workflow_version} payment={record.payment} canPay={finance && record.status === 'vouchered'} amount={record.amount} base={base} disabled={busy || loading} onSaved={message => { setSuccess(message); setError(''); setRevision(value => value + 1); document.getElementById('workspace-scroll-region')?.scrollTo({ top: 0, behavior: 'smooth' }); }} />
       <div>
         <section id="renewal-details" className="register-panel voucher-detail-card"><div className="section-heading"><div><h2><ClipboardList size={18} />{isSoa ? 'SOA details' : 'Renewal details'}</h2><p>{prefix}-{String(record.id).padStart(5, '0')}</p></div></div><dl className="voucher-detail-fields"><div><dt>Store ID</dt><dd>{record.store?.code || 'Not linked'}{record.store && <small className="history-meta">Current name: {record.store.name}</small>}</dd></div><div><dt>Supplier account number</dt><dd>{record.account_number || 'Not recorded'}</dd></div><div><dt>Billing cycle</dt><dd>{record.billing_account?.billing_cycle_months ? `${record.billing_account.billing_cycle_months} month(s)` : 'Not configured'}</dd></div><div><dt>Provider / landlord</dt><dd>{record.provider || 'Not recorded'}</dd></div><div><dt>Billing month</dt><dd>{record.billing_period || record.renewal_date.slice(0, 7)}{!record.billing_period && ' (from due date)'}</dd></div>
